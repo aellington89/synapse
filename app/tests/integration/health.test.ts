@@ -24,17 +24,26 @@ describe("GET /api/health", () => {
     }
   });
 
-  it("answers 503 with db disconnected when the query fails", async () => {
-    const execute = vi
-      .spyOn(db, "execute")
-      .mockRejectedValueOnce(new Error("connect ECONNREFUSED 127.0.0.1:5434"));
+  it("answers 503 with db disconnected when the query fails, and logs why", async () => {
+    // Drizzle wraps the driver's error, as its DrizzleQueryError does, with pg's in `cause`.
+    const execute = vi.spyOn(db, "execute").mockRejectedValueOnce(
+      new Error("Failed query: SELECT 1\nparams: ", {
+        cause: new Error("connect ECONNREFUSED 127.0.0.1:5434"),
+      }),
+    );
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
     try {
       const response = await GET();
 
       expect(response.status).toBe(503);
       expect(await response.json()).toEqual({ status: "error", db: "disconnected" });
+      // The body stays bare, since the route is public; the container's log says why.
+      expect(log).toHaveBeenCalledWith(
+        "Health check: the database didn't answer: connect ECONNREFUSED 127.0.0.1:5434",
+      );
     } finally {
       execute.mockRestore();
+      log.mockRestore();
     }
   });
 });

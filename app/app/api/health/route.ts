@@ -9,7 +9,13 @@ import { db } from "@/lib/db";
 export async function GET() {
   try {
     await db.execute(sql`SELECT 1`);
-  } catch {
+  } catch (error) {
+    // The body stays bare, since the route is public, so the container's log says why: a wrong
+    // password, an unknown host, or a stopped server. Drizzle wraps pg's error as "Failed query",
+    // with pg's in `cause`. pg's messages carry no secrets.
+    const cause = error instanceof Error && error.cause instanceof Error ? error.cause : error;
+    const reason = cause instanceof Error ? cause.message : String(cause);
+    console.error(`Health check: the database didn't answer: ${reason}`);
     return Response.json({ status: "error", db: "disconnected" }, { status: 503 });
   }
 
