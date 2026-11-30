@@ -10,7 +10,15 @@ import * as schema from "@/drizzle/schema";
 const globalForDb = globalThis as unknown as { pool?: Pool };
 
 function createPool(): Pool {
-  const pool = new Pool({ connectionString: process.env.DATABASE_URL });
+  const pool = new Pool({
+    connectionString: process.env.DATABASE_URL,
+    // Give up on a Postgres that takes the connection but never answers (paused, say), so a
+    // query fails and /api/health answers 503 instead of waiting for good, with one more request
+    // piling up per healthcheck. Five seconds is the healthcheck's own timeout. A query that
+    // needs longer, should one come, raises query_timeout.
+    connectionTimeoutMillis: 5_000,
+    query_timeout: 5_000,
+  });
   // pg emits an idle client's error (Postgres restarting, say) on the pool, and an 'error' event
   // with no listener is an uncaught exception. The pool drops that client, and the next query
   // connects again. Added here, not on every import, so `next dev`'s reloads don't stack it.
