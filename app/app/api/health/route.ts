@@ -10,14 +10,20 @@ export async function GET() {
   try {
     await db.execute(sql`SELECT 1`);
   } catch (error) {
-    // The body stays bare, since the route is public, so the container's log says why: a wrong
-    // password, an unknown host, or a stopped server. Drizzle wraps pg's error as "Failed query",
-    // with pg's in `cause`. pg's messages carry no secrets.
-    const cause = error instanceof Error && error.cause instanceof Error ? error.cause : error;
-    const reason = cause instanceof Error ? cause.message : String(cause);
-    console.error(`Health check: the database didn't answer: ${reason}`);
+    // The body stays bare, since the route is public, so the log says why: a wrong password, an
+    // unknown host, or a stopped server. pg's messages carry no secrets.
+    console.error(`Health check: the database didn't answer: ${reason(error)}`);
     return Response.json({ status: "error", db: "disconnected" }, { status: 503 });
   }
 
   return Response.json({ status: "ok", db: "connected" });
+}
+
+// pg's own error, without Drizzle's "Failed query" wrapper, which holds it in `cause`. A host
+// with more than one address, like `localhost` (::1 and 127.0.0.1), fails with an AggregateError
+// whose own message is empty, so that gives each address's error.
+function reason(error: unknown): string {
+  const cause = error instanceof Error && error.cause instanceof Error ? error.cause : error;
+  if (cause instanceof AggregateError) return cause.errors.map(reason).join("; ");
+  return cause instanceof Error ? cause.message : String(cause);
 }
