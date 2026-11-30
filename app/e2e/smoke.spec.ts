@@ -27,5 +27,5 @@ test("GET /api/health answers ok", async ({ request }) => {
   const response = await request.get("/api/health");
 
   expect(response.status()).toBe(200);
-  expect(await response.json()).toEqual({ status: "ok" });
+  expect(await response.json()).toEqual({ status: "ok", db: "connected" });
 });
