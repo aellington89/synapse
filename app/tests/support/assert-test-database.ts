@@ -1,7 +1,7 @@
 /**
  * The guard between a suite that writes rows and the real `synapse` database (AC7). The
- * integration global setup, the Playwright global setup, and `db:migrate:test` call it before
- * anything else (after finance-stack/app/tests/support/assert-test-database.ts).
+ * integration global setup, playwright.config.ts as it loads, and `db:migrate:test` call it
+ * before anything else (after finance-stack/app/tests/support/assert-test-database.ts).
  *
  * Both variables must name `synapse_test` exactly: DATABASE_URL is what the app and the tests
  * that act as it connect to, and PGDATABASE is the superuser's. A substring match would pass
