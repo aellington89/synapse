@@ -32,7 +32,10 @@ Playwright. Vitest's integration project needs the stack's Postgres up and migra
 (`docker compose up -d --build postgres migrate`), `app/.env.local` from `app/.env.local.example`,
 and psql 15 or later on the host, since `migrate.test.ts` runs `migrate.sh` there. The integration
 project's global setup refuses to run unless `DATABASE_URL` and `PGDATABASE` both name
-`synapse_test`, so no test touches the real `synapse` database. The audit needs the npm registry, so
+`synapse_test`, so no test touches the real `synapse` database. The end-to-end tests need the
+same Postgres, since Playwright's readiness check is `/api/health`, which answers 503 until the
+database does. `playwright.config.ts` runs the same guard as it loads, before the build starts,
+because Playwright starts its web server before any global setup. The audit needs the npm registry, so
 it isn't in the Verify fact: `npm --prefix app run check:audit` runs it. `check-docs.mjs` checks
 mentions of `~/.claude/dev_process/`, `app/node_modules/`, and files git ignores, such as
 `app/.env.local`, only where they exist, so CI (which has no dev_process clone, runs it before
@@ -115,4 +118,4 @@ None yet.
 
 ## Known gaps
 
-- The app's container, and so a way to run the whole app with Compose, arrives with #4's part 4.
+None.
