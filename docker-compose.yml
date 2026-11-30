@@ -1,10 +1,10 @@
 # Synapse's services, after finance-stack's (finance-stack/docker-compose.yml): postgres (the
-# data) and migrate (databases, the app's role, Drizzle migrations, and grants, then it exits).
-# #4's part 4 adds the app. Every service is named synapse-* and published on loopback only, so
+# data), migrate (databases, the app's role, Drizzle migrations, and grants, then it exits), and
+# app (the Next.js server). Every service is named synapse-* and published on loopback only, so
 # this stack runs beside finance-stack's (docs/design/phase-1-core-graph.md, §3.1).
 #
-# Copy .env.example to .env and fill it in, then `docker compose up --build`. The migrate image
-# carries app/scripts/ and app/drizzle/, so a change to either needs `--build`.
+# Copy .env.example to .env and fill it in, then `docker compose up --build`. The images carry
+# the code, so a change to app/ needs `--build`.
 
 name: synapse
 
@@ -73,6 +73,41 @@ services:
         limits:
           memory: 512M
           cpus: "0.5"
+
+  # The Next.js standalone server, as synapse_app, once migrate has run.
+  app:
+    build:
+      context: ./app
+      target: runner
+    image: synapse-app:latest
+    container_name: synapse-app
+    restart: unless-stopped
+    ports:
+      # Loopback only until sign-in (#44) publishes it for the trusted network (AC5). `npm run
+      # dev` uses 3002 too, so stop this service before running it.
+      - "127.0.0.1:3002:3002"
+    environment:
+      # synapse_app, never the superuser: DML on the app's tables, read-only on users, and no DDL.
+      DATABASE_URL: postgresql://synapse_app:${SYNAPSE_APP_DB_PASSWORD}@postgres:5432/synapse
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    logging: *default-logging
+    healthcheck:
+      # 127.0.0.1, not localhost: BusyBox wget tries ::1 first, and the server binds IPv4 only
+      # (HOSTNAME=0.0.0.0), so a localhost probe is refused (finance-stack/docker-compose.yml).
+      test: ["CMD-SHELL", "wget --no-verbose --spider http://127.0.0.1:3002/api/health || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 15s
+    deploy:
+      resources:
+        limits:
+          memory: 512M
+          cpus: "0.5"
+        reservations:
+          memory: 128M
 
 volumes:
   postgres_data:
