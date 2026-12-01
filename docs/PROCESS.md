@@ -11,7 +11,13 @@ None. Synapse is a new repository and starts on the shared process as it is.
 
 ## Definition of Ready additions
 
-None yet.
+- [ ] Each delivery plan row estimates its changed lines with its tests and docs, not just the
+      code (lockfiles and generated files aside), and a part estimated past about 400 is split
+      before `stage: ready`. #4 was planned in two parts and shipped in four, each split found
+      mid-implementation.
+- [ ] A criterion that waits on an outside event, such as the first Dependabot PR, names
+      evidence that exists before the closing PR merges, such as the job's log. The event
+      itself goes to a follow-up chore (#4's AC9 and #59).
 
 ## Definition of Done additions
 
@@ -19,7 +25,11 @@ None yet.
 
 ## Code review additions
 
-None yet.
+- Grant tests check one privilege per `has_table_privilege` (or `has_*_privilege`) call: given a
+  list, Postgres answers true when any one of them is held (`tests/integration/roles.test.ts`).
+- A shell default for a variable that names a database is `${VAR-default}`, and an empty value
+  is rejected: `${VAR:-default}` treats `VAR=` as unset and falls back to the real database
+  (`app/scripts/migrate.sh`).
 
 ## Testing
 
@@ -32,7 +42,10 @@ Playwright. Vitest's integration project needs the stack's Postgres up and migra
 (`docker compose up -d --build postgres migrate`), `app/.env.local` from `app/.env.local.example`,
 and psql 15 or later on the host, since `migrate.test.ts` runs `migrate.sh` there. The integration
 project's global setup refuses to run unless `DATABASE_URL` and `PGDATABASE` both name
-`synapse_test`, so no test touches the real `synapse` database. The audit needs the npm registry, so
+`synapse_test`, so no test touches the real `synapse` database. The end-to-end tests need the
+same Postgres, since Playwright's readiness check is `/api/health`, which answers 503 until the
+database does. `playwright.config.ts` runs the same guard as it loads, before the build starts,
+because Playwright starts its web server before any global setup. The audit needs the npm registry, so
 it isn't in the Verify fact: `npm --prefix app run check:audit` runs it. `check-docs.mjs` checks
 mentions of `~/.claude/dev_process/`, `app/node_modules/`, and files git ignores, such as
 `app/.env.local`, only where they exist, so CI (which has no dev_process clone, runs it before
@@ -71,6 +84,11 @@ Dependabot (`.github/dependabot.yml`) tracks four ecosystems:
   npm. Dependabot doesn't read the workflow's service containers, so a `postgres` bump changes
   the Postgres service in `.github/workflows/ci.yml` to the same tag, in the same PR. A Node major
   changes the images, CI's `node-version`, and `@types/node` together, by hand.
+
+Dependabot runs as Actions jobs, in the **Dependabot Updates** workflow, so
+`gh run list --workflow "Dependabot Updates"` and `gh run view <id> --log` show what each job did:
+which dependencies needed no update, which majors the `ignore` rules skipped, and why a security
+update failed.
 
 The `Dependency audit (runtime)` step in `Verify` (`npm run check:audit`) fails on any HIGH or
 CRITICAL advisory in the runtime tree, `npm audit --omit=dev`. That leaves out dev dependencies,
@@ -115,4 +133,4 @@ None yet.
 
 ## Known gaps
 
-- The app's container, and so a way to run the whole app with Compose, arrives with #4's part 4.
+None.

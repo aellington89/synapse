@@ -1,6 +1,8 @@
 # The build context is app/. Nothing below is needed in an image, except where it says.
 node_modules
 .next
+# A checkout's incremental type-check state, which `next build` would otherwise trust.
+*.tsbuildinfo
 # Secrets: Next.js copies any .env* it finds into its build output, so none may reach the context.
 .env*
 # Tests and their output. tests/support stays: scripts/migrate-test.ts imports it, and `next

@@ -8,8 +8,8 @@ Synapse is a self-hosted, single-user web app for the films, series, games, book
 you've lived with, connected as a graph (`docs/design/phase-1-core-graph.md`). It follows the
 finance-stack pattern (ADR 0001): Next.js 16 (App Router, TypeScript, Tailwind 4) with React 19,
 and shadcn components on Base UI (ADR 0003), on PostgreSQL 18 through Drizzle. Docker Compose
-(`docker-compose.yml`) runs Postgres and the `migrate` job; the app's container arrives with #4's
-part 4, and sign-in with #44.
+(`docker-compose.yml`) runs Postgres, the `migrate` job, and the app (`synapse-app`, the
+standalone build, on `127.0.0.1:3002`). Sign-in arrives with #44.
 
 Layout of `app/`, the only Node package (run npm commands there, or with `npm --prefix app`):
 
@@ -18,7 +18,9 @@ Layout of `app/`, the only Node package (run npm commands there, or with `npm --
   add one with `npx shadcn add <name>`, then format it. If it imports `cn` from the `cn`
   package, import it from `@/lib/utils` instead. That's finance-stack's helper on `clsx` and
   `tailwind-merge`, the packages #4's spec lists, so components carry over (ADR 0003).
-- `lib/`: shared code (`lib/utils.ts` has `cn`).
+- `lib/`: shared code. `lib/utils.ts` has `cn`, and `lib/db/` is the Drizzle client, as
+  `synapse_app` on `DATABASE_URL`. Use its `db` rather than a new `Pool`: its pool has the
+  `error` listener and the 5-second timeouts the health check relies on.
 - `drizzle/`: `schema.ts`, and the migrations `npm run db:generate` writes from it into
   `drizzle/migrations/`. Migrations are forward-only.
 - `scripts/`: the app's scripts, run with `tsx`. `check-audit.ts` is the audit gate, and
@@ -28,7 +30,8 @@ Layout of `app/`, the only Node package (run npm commands there, or with `npm --
 - `tests/unit/`: Vitest, `*.test.ts` in node and `*.test.tsx` in jsdom. `tests/integration/`:
   against `synapse_test` (Postgres). `tests/support/`: the guards that keep the tests off the real
   `synapse` database. `e2e/`: Playwright, against the production build on `E2E_PORT` (default
-  3102).
+  3102). It needs Postgres up and migrated, since its readiness check is `/api/health`, and
+  `playwright.config.ts` refuses any database but `synapse_test` as it loads.
 
 Outside `app/`, `scripts/check-docs.mjs` is the docs check (links, repo paths, sentence-case
 headings, American spelling), on `scripts/docs-lint.mjs`: a copy of dev_process's
@@ -38,12 +41,26 @@ Conventions:
 
 - Next.js 16 differs from older versions: read the guide in `app/node_modules/next/dist/docs/`
   before using an API you're unsure of, and heed deprecation notices.
-- Node 26, in CI and (from part 3) the images. TypeScript is held on `~6.0` and ESLint on `^9`,
+- Node 26, in CI and the images. TypeScript is held on `~6.0` and ESLint on `^9`,
   for the reasons in `app/package.json`'s `//typescript` and `//eslint` notes.
-- Ports: 3002 for `npm run dev`, `npm start`, and the app container; 3102 for the end-to-end
-  suite; 5434 for Postgres, on loopback.
+- Ports: 3002 for `npm run dev`, `npm start`, and the app container, so stop `synapse-app`
+  (`docker compose stop app`) before `npm run dev`; 3102 for the end-to-end suite; 5434 for
+  Postgres, on loopback.
 - Local development and the tests use `synapse_test`, through `app/.env.local` (from
   `app/.env.local.example`), never `synapse`.
+
+Gotchas:
+
+- Playwright starts `webServer` before `globalSetup`, so a check that must come before the build
+  goes at the top of `playwright.config.ts`. Playwright compiles that file to CommonJS, so
+  neither it nor what it imports can use `import.meta` (`__dirname` works).
+- Drizzle wraps a driver error as "Failed query: …" with pg's error in `cause`, and a refused
+  `localhost` (`::1` and `127.0.0.1`) is an `AggregateError` with an empty message. Log the
+  cause, as `reason` in `app/app/api/health/route.ts` does.
+- The container names are fixed, so two Synapse stacks can't run at once. To check a fresh
+  install, `docker compose down` here (it keeps the volume), then run `docker compose -p
+  synapse-fresh up --build` in the clone, which gets its own empty volume. Remove it with
+  `down -v` under the same `-p`, never without.
 
 ## Commands
 
@@ -51,19 +68,21 @@ Conventions:
   npm --prefix app run verify` (the docs check, Prettier, ESLint, `tsc`, and Vitest). Vitest's
   integration project needs Postgres up and migrated, `app/.env.local`, and psql 15 or later on
   the host (it runs `migrate.sh`, as `db:migrate:test` does).
-- **Postgres:** `docker compose up -d --build postgres migrate`, from the repository root, with
-  `.env` from `.env.example`.
+- **Run the app:** `docker compose up --build`, from the repository root, with `.env` from
+  `.env.example`: Postgres, the migrate job, then the app on `http://127.0.0.1:3002`.
+- **Postgres only, for development:** `docker compose up -d --build postgres migrate`.
 - **Migrate `synapse_test`:** `npm --prefix app run db:migrate:test`, after a change to
   `app/drizzle/`. It refuses unless `app/.env.local` names `synapse_test` and its
   `SYNAPSE_APP_DB_PASSWORD` matches the running stack's.
 - **Format:** `npm --prefix app run format`.
 - **Unit and component tests:** `npm --prefix app run test:unit`.
-- **End-to-end tests:** `npm --prefix app run test:e2e` (builds first; the first run needs
-  `npx playwright install chromium` in `app/`).
+- **End-to-end tests:** `npm --prefix app run test:e2e` (builds first, and needs Postgres up
+  and migrated; the first run needs `npx playwright install chromium` in `app/`).
 - **Dependency audit:** `npm --prefix app run check:audit` (the runtime tree, against
   `app/.audit-allowlist`; it needs the npm registry, so it's in CI's Verify but not the Verify
   fact). Fix an advisory as `docs/PROCESS.md`'s Upgrades says.
-- **Dev server:** `npm --prefix app run dev`, on `http://localhost:3002`.
+- **Dev server:** `npm --prefix app run dev`, on `http://localhost:3002`, with Postgres up but
+  not `synapse-app`, which holds 3002 too.
 
 ## Dev process
 
@@ -74,16 +93,16 @@ This project follows the shared development process in `~/.claude/dev_process` (
 additions, and where it differs from the shared process, are in `docs/PROCESS.md`. The skills
 read these facts:
 
-| Fact              | Value                                                                                                                                          |
-| ----------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
-| Default branch    | `main`                                                                                                                                         |
-| Verify            | `node scripts/dev-process/check-process.mjs && node scripts/check-docs.mjs && npm --prefix app run verify`                                     |
-| Unit tests        | `npm --prefix app run test:unit`                                                                                                               |
-| End-to-end tests  | `npm --prefix app run test:e2e`                                                                                                                |
-| Run the app       | n/a: until #4's part 4 adds the app container (Postgres: `docker compose up -d --build postgres migrate`; the app: `npm --prefix app run dev`) |
-| Format            | `npm --prefix app run format`                                                                                                                  |
-| Next version      | `node scripts/dev-process/release.mjs next`                                                                                                    |
-| Prepare a release | `node scripts/dev-process/release.mjs prepare`, then n/a: no version bump until 1.18 (#21)                                                     |
-| User guide        | n/a: no user guide yet                                                                                                                         |
-| Roadmap           | Milestones `Phase <N>: <theme>` on GitHub, each planned in `docs/design/phase-<N>-<slug>.md`                                                   |
-| GitHub project    | https://github.com/users/aellington89/projects/31                                                                                              |
+| Fact              | Value                                                                                                                       |
+| ----------------- | --------------------------------------------------------------------------------------------------------------------------- |
+| Default branch    | `main`                                                                                                                      |
+| Verify            | `node scripts/dev-process/check-process.mjs && node scripts/check-docs.mjs && npm --prefix app run verify`                  |
+| Unit tests        | `npm --prefix app run test:unit`                                                                                            |
+| End-to-end tests  | `npm --prefix app run test:e2e`                                                                                             |
+| Run the app       | `docker compose up --build`, from the repository root, with `.env` from `.env.example` (the app on `http://127.0.0.1:3002`) |
+| Format            | `npm --prefix app run format`                                                                                               |
+| Next version      | `node scripts/dev-process/release.mjs next`                                                                                 |
+| Prepare a release | `node scripts/dev-process/release.mjs prepare`, then n/a: no version bump until 1.18 (#21)                                  |
+| User guide        | n/a: no user guide yet                                                                                                      |
+| Roadmap           | Milestones `Phase <N>: <theme>` on GitHub, each planned in `docs/design/phase-<N>-<slug>.md`                                |
+| GitHub project    | https://github.com/users/aellington89/projects/31                                                                           |

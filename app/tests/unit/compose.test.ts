@@ -1,5 +1,6 @@
-// What docker-compose.yml publishes and what it calls its containers: Postgres on loopback only
-// (AC4), and nothing that clashes with a running finance-stack (AC3).
+// What docker-compose.yml publishes and what it calls its containers: Postgres and the app on
+// loopback only (AC4, AC5), the app as synapse_app once migrate has run (AC1), and nothing that
+// clashes with a running finance-stack (AC3).
 
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -7,7 +8,13 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { parse } from "yaml";
 
-type Service = { container_name?: string; ports?: unknown[] };
+type Service = {
+  container_name?: string;
+  ports?: unknown[];
+  environment?: Record<string, string>;
+  depends_on?: Record<string, { condition?: string }>;
+  healthcheck?: { test?: string[] };
+};
 
 const compose = parse(
   readFileSync(join(import.meta.dirname, "../../../docker-compose.yml"), "utf8"),
@@ -45,6 +52,28 @@ describe("docker-compose.yml", () => {
 
   it("publishes nothing for migrate", () => {
     expect(compose.services.migrate.ports).toBeUndefined();
+  });
+
+  it("publishes the app on 127.0.0.1:3002 only", () => {
+    expect(compose.services.app.ports).toEqual(["127.0.0.1:3002:3002"]);
+  });
+
+  it("connects the app as synapse_app to synapse, never as the superuser", () => {
+    expect(compose.services.app.environment?.DATABASE_URL).toBe(
+      "postgresql://synapse_app:${SYNAPSE_APP_DB_PASSWORD}@postgres:5432/synapse",
+    );
+  });
+
+  it("starts the app once migrate succeeds", () => {
+    expect(compose.services.app.depends_on?.migrate?.condition).toBe(
+      "service_completed_successfully",
+    );
+  });
+
+  it("checks the app's health on 127.0.0.1, not localhost", () => {
+    expect(compose.services.app.healthcheck?.test?.join(" ")).toContain(
+      "http://127.0.0.1:3002/api/health",
+    );
   });
 
   it.each(services)("publishes %s's ports on loopback only, in the short syntax", (_, service) => {
