@@ -19,7 +19,8 @@ Layout of `app/`, the only Node package (run npm commands there, or with `npm --
   package, import it from `@/lib/utils` instead. That's finance-stack's helper on `clsx` and
   `tailwind-merge`, the packages #4's spec lists, so components carry over (ADR 0003).
 - `lib/`: shared code. `lib/utils.ts` has `cn`, and `lib/db/` is the Drizzle client, as
-  `synapse_app` on `DATABASE_URL`.
+  `synapse_app` on `DATABASE_URL`. Use its `db` rather than a new `Pool`: its pool has the
+  `error` listener and the 5-second timeouts the health check relies on.
 - `drizzle/`: `schema.ts`, and the migrations `npm run db:generate` writes from it into
   `drizzle/migrations/`. Migrations are forward-only.
 - `scripts/`: the app's scripts, run with `tsx`. `check-audit.ts` is the audit gate, and
@@ -47,6 +48,19 @@ Conventions:
   Postgres, on loopback.
 - Local development and the tests use `synapse_test`, through `app/.env.local` (from
   `app/.env.local.example`), never `synapse`.
+
+Gotchas:
+
+- Playwright starts `webServer` before `globalSetup`, so a check that must come before the build
+  goes at the top of `playwright.config.ts`. Playwright compiles that file to CommonJS, so
+  neither it nor what it imports can use `import.meta` (`__dirname` works).
+- Drizzle wraps a driver error as "Failed query: …" with pg's error in `cause`, and a refused
+  `localhost` (`::1` and `127.0.0.1`) is an `AggregateError` with an empty message. Log the
+  cause, as `reason` in `app/app/api/health/route.ts` does.
+- The container names are fixed, so two Synapse stacks can't run at once. To check a fresh
+  install, `docker compose down` here (it keeps the volume), then run `docker compose -p
+  synapse-fresh up --build` in the clone, which gets its own empty volume. Remove it with
+  `down -v` under the same `-p`, never without.
 
 ## Commands
 
