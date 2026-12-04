@@ -7,7 +7,7 @@ Guidance for Claude Code when working in this repository.
 Synapse is a self-hosted, single-user web app for the films, series, games, books, and albums
 you've lived with, connected as a graph (`docs/design/phase-1-core-graph.md`). It follows the
 finance-stack pattern (ADR 0001): Next.js 16 (App Router, TypeScript, Tailwind 4) with React 19,
-and shadcn components on Base UI (ADR 0003), on PostgreSQL 18 through Drizzle. Docker Compose
+and shadcn components on Base UI (ADR 0003), on PostgreSQL 19 through Drizzle. Docker Compose
 (`docker-compose.yml`) runs Postgres, the `migrate` job, and the app (`synapse-app`, the
 standalone build, on `127.0.0.1:3002`). Sign-in arrives with #44.
 

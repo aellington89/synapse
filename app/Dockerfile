@@ -10,7 +10,9 @@ RUN npm ci
 
 # --- Migration job (the `migrate` service) ---
 # psql and drizzle-kit, and no Next.js build. It runs app/scripts/migrate.sh, which finds its SQL
-# and drizzle.config.ts from its own path, as it does in CI and a checkout.
+# and drizzle.config.ts from its own path, as it does in CI and a checkout. Alpine has no
+# postgresql19-client yet, and psql 18 runs migrate.sh's SQL on a Postgres 19 server: move to
+# 19's client when Alpine carries it.
 FROM node:26-alpine AS migrate
 WORKDIR /app
 RUN apk add --no-cache bash postgresql18-client
