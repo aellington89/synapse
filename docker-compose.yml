@@ -30,7 +30,9 @@ services:
       # 5434: finance-stack has 5433, and a local Postgres may have 5432. Loopback only (AC4).
       - "127.0.0.1:5434:5432"
     volumes:
-      # Postgres 18 keeps its data in /var/lib/postgresql/18/docker: mount the parent.
+      # Each Postgres major keeps its cluster in /var/lib/postgresql/<major>/docker: mount the
+      # parent, so a major upgrade's old and new clusters share the volume (docs/PROCESS.md,
+      # Upgrades).
       - postgres_data:/var/lib/postgresql
     logging: *default-logging
     healthcheck:

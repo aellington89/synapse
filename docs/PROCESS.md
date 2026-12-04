@@ -35,7 +35,7 @@ None yet.
 
 Every level below runs in the CI `Verify` job, on Node 26, each check as its own step with no
 `continue-on-error`: `check-process.mjs`, `check-docs.mjs`, then in `app/` `npm ci`, `format:check`,
-`lint`, `typecheck`, `check:audit`, `migrate.sh` (both databases, on a `postgres:18.6` service
+`lint`, `typecheck`, `check:audit`, `migrate.sh` (both databases, on a `postgres:19.0` service
 container), `npm test` (every Vitest project), the Playwright browser install, and `test:e2e`.
 Locally, the Verify fact runs the static checks and Vitest, and the End-to-end tests fact runs
 Playwright. Vitest's integration project needs the stack's Postgres up and migrated
@@ -84,6 +84,30 @@ Dependabot (`.github/dependabot.yml`) tracks four ecosystems:
   npm. Dependabot doesn't read the workflow's service containers, so a `postgres` bump changes
   the Postgres service in `.github/workflows/ci.yml` to the same tag, in the same PR. A Node major
   changes the images, CI's `node-version`, and `@types/node` together, by hand.
+
+**A Postgres major** (18 to 19, say) can't open the old cluster. The image keeps each major's
+cluster in its own directory on the one volume, `/var/lib/postgresql/<major>/docker`, and won't
+initialize a new one while an older one is there: `postgres` restarts with an error naming the
+old directory, and nothing after it starts. Carry the data across by dump and restore, with the
+official images (`pg_upgrade` needs both majors' binaries, which they don't hold):
+
+1. On the old tag, with the stack up, dump everything outside the repository:
+   `docker compose exec -T postgres sh -c 'pg_dumpall -U "$POSTGRES_USER"' > ~/synapse.sql`. It
+   holds the roles' password hashes: delete it once the new major runs.
+2. `docker compose down`, then move the old cluster aside:
+   `docker run --rm -v synapse_postgres_data:/v alpine mv /v/<old>/docker /v/<old>/docker.old`.
+3. On the new tag, `docker compose up -d --wait postgres` initializes the new cluster. Restore
+   into it with
+   `docker compose exec -T postgres sh -c 'psql -q -U "$POSTGRES_USER" -d postgres' < ~/synapse.sql`.
+   The one error is that the superuser's role already exists.
+4. Move the old cluster back
+   (`docker run --rm -v synapse_postgres_data:/v alpine mv /v/<old>/docker.old /v/<old>/docker`),
+   then `docker compose up --build`. The migrate job finds every migration applied and
+   re-asserts the role and the grants.
+
+The old cluster stays as it was, so rolling back is the old tag, and anything written since stays
+in the new cluster. Remove it once the new major has run for a while:
+`docker run --rm -v synapse_postgres_data:/v alpine rm -rf /v/<old>`.
 
 Dependabot runs as Actions jobs, in the **Dependabot Updates** workflow, so
 `gh run list --workflow "Dependabot Updates"` and `gh run view <id> --log` show what each job did:
