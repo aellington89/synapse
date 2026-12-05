@@ -15,6 +15,13 @@
       "when": 1796491424825,
       "tag": "0001_pg_trgm",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1796491430679,
+      "tag": "0002_nodes",
+      "breakpoints": true
     }
   ]
 }
