@@ -36,3 +36,21 @@ export async function withClient<T>(config: ClientConfig, fn: (client: Client) =
     await client.end();
   }
 }
+
+/**
+ * Connects, runs `fn` inside a transaction, and always rolls it back, so a case leaves nothing
+ * behind and a statement that aborts the transaction can't affect the next case.
+ */
+export async function inRolledBackTransaction<T>(
+  config: ClientConfig,
+  fn: (client: Client) => Promise<T>,
+) {
+  return withClient(config, async (client) => {
+    await client.query("BEGIN");
+    try {
+      return await fn(client);
+    } finally {
+      await client.query("ROLLBACK");
+    }
+  });
+}

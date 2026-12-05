@@ -45,6 +45,19 @@ const SNAPSHOT = `
          WHERE c.relkind = 'S' AND n.nspname IN ('public', 'drizzle')) sequences),
     'defaultAcls', (SELECT json_agg(d ORDER BY d) FROM (
         SELECT defaclobjtype::text || ' ' || defaclacl::text AS d FROM pg_default_acl) defaults),
+    'extensions', (SELECT json_agg(e ORDER BY e) FROM (
+        SELECT extname || ' ' || extnamespace::regnamespace AS e FROM pg_extension) extensions),
+    'triggers', (SELECT json_agg(t ORDER BY t) FROM (
+        SELECT pg_get_triggerdef(g.oid) || ' ' || g.tgenabled::text AS t
+          FROM pg_trigger g JOIN pg_class c ON c.oid = g.tgrelid
+          JOIN pg_namespace n ON n.oid = c.relnamespace
+         WHERE NOT g.tgisinternal AND n.nspname IN ('public', 'drizzle')) triggers),
+    'functions', (SELECT json_agg(f ORDER BY f) FROM (
+        SELECT pg_get_functiondef(p.oid) AS f FROM pg_proc p
+          JOIN pg_namespace n ON n.oid = p.pronamespace
+         WHERE n.nspname IN ('public', 'drizzle') AND NOT EXISTS (
+               SELECT FROM pg_depend d WHERE d.classid = 'pg_proc'::regclass
+                  AND d.objid = p.oid AND d.deptype = 'e')) functions),
     'ledger', (SELECT json_agg(hash ORDER BY id) FROM drizzle.__drizzle_migrations)
   ) AS snapshot`;
 
@@ -68,11 +81,22 @@ describe("migrate.sh", { timeout: 120_000 }, () => {
     expect(first.status, first.stderr).toBe(0);
   }, 120_000);
 
-  it("leaves the users table and the migration ledger in synapse_test", async () => {
+  it("leaves the app's tables and the migration ledger in synapse_test", async () => {
     const { tables, ledger } = await snapshot();
 
-    expect(tables).toEqual(["drizzle.__drizzle_migrations", "public.users"]);
-    expect(ledger).toHaveLength(1);
+    expect(tables).toEqual(["drizzle.__drizzle_migrations", "public.nodes", "public.users"]);
+    expect(ledger).toHaveLength(4);
+  });
+
+  // The rerun's snapshot covers these too, so a second run that changes them is caught.
+  it("installs pg_trgm in public, and the enabled type trigger on nodes with its function", async () => {
+    const { extensions, triggers, functions } = await snapshot();
+
+    expect(extensions).toContain("pg_trgm public");
+    expect(triggers).toContainEqual(
+      expect.stringMatching(/^CREATE TRIGGER nodes_type_immutable .* O$/),
+    );
+    expect(functions).toContainEqual(expect.stringContaining("nodes_refuse_type_change()"));
   });
 
   it("changes nothing when it runs again", async () => {

@@ -1,24 +1,19 @@
 // What synapse_app may do once migrate.sh has run: DML on the app's tables, read-only on users,
-// and no DDL (AC6). Each statement runs in a transaction that's rolled back, so a grant that's
-// too wide fails the test without changing the database.
+// and no DDL (#4's AC6, #5's AC9). Each statement runs in a transaction that's rolled back, so a
+// grant that's too wide fails the test without changing the database.
 
 import { DatabaseError } from "pg";
 import { describe, expect, it } from "vitest";
 
-import { appRole, superuser, withClient } from "@/tests/support/pg";
+import { appRole, inRolledBackTransaction, superuser, withClient } from "@/tests/support/pg";
 
 const DATABASE = "synapse_test";
 
-async function asApp(statement: string) {
-  return withClient(appRole(process.env, DATABASE), async (client) => {
-    await client.query("BEGIN");
-    try {
-      return await client.query(statement);
-    } finally {
-      await client.query("ROLLBACK");
-    }
-  });
-}
+// The graph's tables, which synapse_app reads and writes but can't truncate or alter.
+const GRAPH_TABLES = ["nodes"];
+
+const asApp = (statement: string) =>
+  inRolledBackTransaction(appRole(process.env, DATABASE), (client) => client.query(statement));
 
 describe("synapse_app", () => {
   it.each([
@@ -31,6 +26,21 @@ describe("synapse_app", () => {
     ["update users", "UPDATE users SET username = username"],
     ["delete from users", "DELETE FROM users"],
     ["read the migration ledger", "SELECT * FROM drizzle.__drizzle_migrations"],
+    ...GRAPH_TABLES.flatMap((table) => [
+      [`truncate ${table}`, `TRUNCATE ${table}`],
+      [`alter ${table}`, `ALTER TABLE ${table} ADD COLUMN intruder int`],
+    ]),
+    // The ways to switch off the rule that a node's type is fixed. The superuser owns the table
+    // and the function, and synapse_app has no CREATE on public.
+    ["drop the type trigger", "DROP TRIGGER nodes_type_immutable ON nodes"],
+    ["disable the type trigger", "ALTER TABLE nodes DISABLE TRIGGER nodes_type_immutable"],
+    // A guard on public's ACL, not on the function: the missing CREATE refuses this before
+    // Postgres looks for the function or its owner, so it passes even if the function is gone.
+    [
+      "replace the type trigger's function",
+      `CREATE OR REPLACE FUNCTION nodes_refuse_type_change() RETURNS trigger
+         LANGUAGE plpgsql AS $$ BEGIN RETURN NEW; END $$`,
+    ],
   ])("can't %s", async (_, statement) => {
     const error = await asApp(statement).then(
       () => undefined,
@@ -43,6 +53,28 @@ describe("synapse_app", () => {
 
   it("can read users", async () => {
     await expect(asApp("SELECT id, username, password_hash FROM users")).resolves.toBeDefined();
+  });
+
+  it.each(GRAPH_TABLES)("has DML on %s, and no TRUNCATE", async (table) => {
+    const { rows } = await withClient(superuser(process.env, DATABASE), (client) =>
+      client.query(
+        // One privilege per call: a comma-separated list is true if any one of them is held.
+        `SELECT has_table_privilege('synapse_app', $1, 'SELECT') AS select,
+                has_table_privilege('synapse_app', $1, 'INSERT') AS insert,
+                has_table_privilege('synapse_app', $1, 'UPDATE') AS update,
+                has_table_privilege('synapse_app', $1, 'DELETE') AS delete,
+                has_table_privilege('synapse_app', $1, 'TRUNCATE') AS truncate`,
+        [table],
+      ),
+    );
+
+    expect(rows[0]).toEqual({
+      select: true,
+      insert: true,
+      update: true,
+      delete: true,
+      truncate: false,
+    });
   });
 
   it("has no role attribute beyond LOGIN", async () => {

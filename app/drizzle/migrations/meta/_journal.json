@@ -8,6 +8,27 @@
       "when": 1795804189164,
       "tag": "0000_users",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1796491424825,
+      "tag": "0001_pg_trgm",
+      "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1796491430679,
+      "tag": "0002_nodes",
+      "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1796491441037,
+      "tag": "0003_nodes_type_immutable",
+      "breakpoints": true
     }
   ]
 }
