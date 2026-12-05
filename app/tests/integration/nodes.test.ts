@@ -228,7 +228,7 @@ describe("nodes and external_ids", () => {
       const film = await insertNode(client, "film", "Paprika");
       const other = await insertNode(client, "film", "Perfect Blue");
       await insertExternalId(client, film, "tmdb_movie", `4977-${RUN}`);
-      await insertExternalId(client, film, "openlibrary_work", `OL1W-${RUN}`);
+      await insertExternalId(client, film, "tmdb_movie", `4978-${RUN}`);
       await insertExternalId(client, other, "tmdb_movie", `10494-${RUN}`);
 
       await client.query("DELETE FROM nodes WHERE id = $1", [film]);
