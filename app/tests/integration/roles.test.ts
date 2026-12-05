@@ -34,6 +34,8 @@ describe("synapse_app", () => {
     // and the function, and synapse_app has no CREATE on public.
     ["drop the type trigger", "DROP TRIGGER nodes_type_immutable ON nodes"],
     ["disable the type trigger", "ALTER TABLE nodes DISABLE TRIGGER nodes_type_immutable"],
+    // A guard on public's ACL, not on the function: the missing CREATE refuses this before
+    // Postgres looks for the function or its owner, so it passes even if the function is gone.
     [
       "replace the type trigger's function",
       `CREATE OR REPLACE FUNCTION nodes_refuse_type_change() RETURNS trigger
