@@ -52,6 +52,12 @@ const SNAPSHOT = `
           FROM pg_trigger g JOIN pg_class c ON c.oid = g.tgrelid
           JOIN pg_namespace n ON n.oid = c.relnamespace
          WHERE NOT g.tgisinternal AND n.nspname IN ('public', 'drizzle')) triggers),
+    'functions', (SELECT json_agg(f ORDER BY f) FROM (
+        SELECT pg_get_functiondef(p.oid) AS f FROM pg_proc p
+          JOIN pg_namespace n ON n.oid = p.pronamespace
+         WHERE n.nspname IN ('public', 'drizzle') AND NOT EXISTS (
+               SELECT FROM pg_depend d WHERE d.classid = 'pg_proc'::regclass
+                  AND d.objid = p.oid AND d.deptype = 'e')) functions),
     'ledger', (SELECT json_agg(hash ORDER BY id) FROM drizzle.__drizzle_migrations)
   ) AS snapshot`;
 
@@ -83,11 +89,14 @@ describe("migrate.sh", { timeout: 120_000 }, () => {
   });
 
   // The rerun's snapshot covers these too, so a second run that changes them is caught.
-  it("installs pg_trgm in public, and the enabled type trigger on nodes", async () => {
-    const { extensions, triggers } = await snapshot();
+  it("installs pg_trgm in public, and the enabled type trigger on nodes with its function", async () => {
+    const { extensions, triggers, functions } = await snapshot();
 
     expect(extensions).toContain("pg_trgm public");
-    expect(triggers).toEqual([expect.stringMatching(/^CREATE TRIGGER nodes_type_immutable .* O$/)]);
+    expect(triggers).toContainEqual(
+      expect.stringMatching(/^CREATE TRIGGER nodes_type_immutable .* O$/),
+    );
+    expect(functions).toContainEqual(expect.stringContaining("nodes_refuse_type_change()"));
   });
 
   it("changes nothing when it runs again", async () => {
