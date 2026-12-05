@@ -1,6 +1,7 @@
-// The nodes table, as synapse_app: each constraint refuses a violating row and names itself
-// (AC2), a node's defaults (AC7), and the generated search column and pg_trgm (AC8). Each case
-// runs in a transaction that's rolled back, so it leaves nothing behind.
+// The nodes and external_ids tables, as synapse_app: each constraint refuses a violating row and
+// names itself (AC2), a film and a series can share a TMDB id (AC3), deleting a node takes its
+// external ids (AC4), a node's defaults (AC7), and the generated search column and pg_trgm (AC8).
+// Each case runs in a transaction that's rolled back, so it leaves nothing behind.
 
 import { randomUUID } from "node:crypto";
 
@@ -12,8 +13,8 @@ import { appRole, inRolledBackTransaction } from "@/tests/support/pg";
 const asApp = <T>(fn: (client: Client) => Promise<T>) =>
   inRolledBackTransaction(appRole(process.env, "synapse_test"), fn);
 
-// Local development uses synapse_test too, so a name that must be unique gets this run's suffix:
-// a theme called "Memory" made in the dev server can't collide with a case.
+// Local development uses synapse_test too, so a name or external id that must be unique gets this
+// run's suffix: a theme called "Memory" made in the dev server can't collide with a case.
 const RUN = randomUUID().slice(0, 8);
 
 /** Inserts a node and returns its id. */
@@ -23,6 +24,13 @@ async function insertNode(client: Client, type: string, title: string, body?: st
     [type, title, body ?? null],
   );
   return rows[0].id;
+}
+
+async function insertExternalId(client: Client, nodeId: string, source: string, id: string) {
+  await client.query(
+    "INSERT INTO external_ids (node_id, source, external_id) VALUES ($1, $2, $3)",
+    [nodeId, source, id],
+  );
 }
 
 /** The DatabaseError that `promise` rejects with. */
@@ -49,6 +57,11 @@ const insertMetadata =
       metadata,
     ]);
 
+const insertFilmWithExternalId =
+  (source: string, id: string): Write =>
+  async (client) =>
+    insertExternalId(client, await insertNode(client, "film", "Paprika"), source, id);
+
 // The second time in another case.
 const insertTwice =
   (type: string): Write =>
@@ -57,7 +70,7 @@ const insertTwice =
     await insertNode(client, type, `cyberPUNK ${RUN}`);
   };
 
-describe("nodes", () => {
+describe("nodes and external_ids", () => {
   it.each<[string, string, string, Write]>([
     ["an unknown node type", "23514", "nodes_type_check", (c) => insertNode(c, "tvshow", "Up")],
     [
@@ -89,6 +102,33 @@ describe("nodes", () => {
     ["a universe's name twice", "23505", "nodes_unique_name", insertTwice("universe")],
     ["a genre's name twice", "23505", "nodes_unique_name", insertTwice("genre")],
     ["a sub-genre's name twice", "23505", "nodes_unique_name", insertTwice("subgenre")],
+    [
+      "an unknown external id source",
+      "23514",
+      "external_ids_source_check",
+      insertFilmWithExternalId("tmdb", `4977-${RUN}`),
+    ],
+    [
+      "an empty external id",
+      "23514",
+      "external_ids_external_id_not_blank",
+      insertFilmWithExternalId("tmdb_movie", ""),
+    ],
+    [
+      "an external id of only spaces",
+      "23514",
+      "external_ids_external_id_not_blank",
+      insertFilmWithExternalId("tmdb_movie", "  "),
+    ],
+    [
+      "the same source and external id on two nodes",
+      "23505",
+      "external_ids_pkey",
+      async (c) => {
+        await insertFilmWithExternalId("tmdb_movie", `4977-${RUN}`)(c);
+        await insertFilmWithExternalId("tmdb_movie", `4977-${RUN}`)(c);
+      },
+    ],
     [
       "a change to a node's type",
       "23514",
@@ -138,6 +178,42 @@ describe("nodes", () => {
     ],
   ])("accepts %s (AC2)", async (_, write) => {
     await expect(asApp(write)).resolves.toBeUndefined();
+  });
+
+  it("stores a film and a TV series with the same TMDB id (AC3)", async () => {
+    const sources = await asApp(async (client) => {
+      const film = await insertNode(client, "film", "Solaris");
+      const series = await insertNode(client, "tv", "Solaris");
+      await insertExternalId(client, film, "tmdb_movie", `593-${RUN}`);
+      await insertExternalId(client, series, "tmdb_tv", `593-${RUN}`);
+      const { rows } = await client.query<{ source: string }>(
+        "SELECT source FROM external_ids WHERE node_id IN ($1, $2) ORDER BY source",
+        [film, series],
+      );
+      return rows.map((row) => row.source);
+    });
+
+    expect(sources).toEqual(["tmdb_movie", "tmdb_tv"]);
+  });
+
+  it("deletes a node's external ids with it, and only its own (AC4)", async () => {
+    const { other, left } = await asApp(async (client) => {
+      const film = await insertNode(client, "film", "Paprika");
+      const other = await insertNode(client, "film", "Perfect Blue");
+      await insertExternalId(client, film, "tmdb_movie", `4977-${RUN}`);
+      await insertExternalId(client, film, "openlibrary_work", `OL1W-${RUN}`);
+      await insertExternalId(client, other, "tmdb_movie", `10494-${RUN}`);
+
+      await client.query("DELETE FROM nodes WHERE id = $1", [film]);
+
+      const { rows } = await client.query<{ node_id: string }>(
+        "SELECT node_id FROM external_ids WHERE node_id IN ($1, $2)",
+        [film, other],
+      );
+      return { other, left: rows.map((row) => row.node_id) };
+    });
+
+    expect(left).toEqual([other]);
   });
 
   it("makes a new node private, with empty metadata (AC7)", async () => {
