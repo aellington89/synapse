@@ -1,8 +1,6 @@
 // The graph's edge types (Phase 1 §5.1, as amended in #5), defined once: the node types each
 // joins, in which direction, who may create it, and what its metadata holds.
 
-// Relative, not `@/`: drizzle-kit loads drizzle/schema.ts, which builds its checks from these
-// files, outside Next's alias.
 import { ENTITY_TYPES, GENRE_TYPES, TAG_TYPES, TITLE_TYPES, type NodeType } from "./node-types";
 
 /** The roles a `credit` edge can carry, in `metadata.roles`. */
@@ -30,15 +28,16 @@ export type CreditRole = (typeof CREDIT_ROLES)[number];
 export type EdgeWriter = "moment" | "genre";
 
 type EdgeTypeDefinition = {
-  /** The node types allowed at each end. */
-  source: readonly NodeType[];
-  target: readonly NodeType[];
+  /** The node types allowed at the source end. */
+  readonly source: readonly NodeType[];
+  /** The node types allowed at the target end. */
+  readonly target: readonly NodeType[];
   /** Undirected, so stored once, with the lower id as the source. */
-  symmetric: boolean;
+  readonly symmetric: boolean;
   /** The one writer that may create it. */
-  reservedFor?: EdgeWriter;
+  readonly reservedFor?: EdgeWriter;
   /** What `metadata` holds: nothing, a credit's roles, or whether a genre is primary. */
-  metadata: "none" | "credit" | "genre";
+  readonly metadata: "none" | "credit" | "genre";
 };
 
 /** A directed edge type from `source` to `target`, with no metadata, open to any writer. */

@@ -3,7 +3,7 @@
 
 /**
  * Every node type. `track` and `podcast` are allowed now so Phase 2 needs no new check, but no
- * edge can reach them until Phase 2 adds them to TITLE_TYPES.
+ * edge type accepts them until Phase 2 adds them to TITLE_TYPES.
  */
 export const NODE_TYPES = [
   "film",

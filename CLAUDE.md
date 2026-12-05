@@ -59,8 +59,6 @@ Gotchas:
 - Drizzle wraps a driver error as "Failed query: …" with pg's error in `cause`, and a refused
   `localhost` (`::1` and `127.0.0.1`) is an `AggregateError` with an empty message. Log the
   cause, as `reason` in `app/app/api/health/route.ts` does.
-- drizzle-kit loads `app/drizzle/schema.ts` without Next's `@/` alias, so the schema and anything
-  it imports, such as `app/lib/graph/`, import by relative path (`../lib/graph/node-types`).
 - The container names are fixed, so two Synapse stacks can't run at once. To check a fresh
   install, `docker compose down` here (it keeps the volume), then run `docker compose -p
   synapse-fresh up --build` in the clone, which gets its own empty volume. Remove it with
