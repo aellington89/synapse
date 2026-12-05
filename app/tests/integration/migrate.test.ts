@@ -68,11 +68,11 @@ describe("migrate.sh", { timeout: 120_000 }, () => {
     expect(first.status, first.stderr).toBe(0);
   }, 120_000);
 
-  it("leaves the users table and the migration ledger in synapse_test", async () => {
+  it("leaves the app's tables and the migration ledger in synapse_test", async () => {
     const { tables, ledger } = await snapshot();
 
-    expect(tables).toEqual(["drizzle.__drizzle_migrations", "public.users"]);
-    expect(ledger).toHaveLength(1);
+    expect(tables).toEqual(["drizzle.__drizzle_migrations", "public.nodes", "public.users"]);
+    expect(ledger).toHaveLength(4);
   });
 
   it("changes nothing when it runs again", async () => {
