@@ -45,6 +45,13 @@ const SNAPSHOT = `
          WHERE c.relkind = 'S' AND n.nspname IN ('public', 'drizzle')) sequences),
     'defaultAcls', (SELECT json_agg(d ORDER BY d) FROM (
         SELECT defaclobjtype::text || ' ' || defaclacl::text AS d FROM pg_default_acl) defaults),
+    'extensions', (SELECT json_agg(e ORDER BY e) FROM (
+        SELECT extname || ' ' || extnamespace::regnamespace AS e FROM pg_extension) extensions),
+    'triggers', (SELECT json_agg(t ORDER BY t) FROM (
+        SELECT pg_get_triggerdef(g.oid) || ' ' || g.tgenabled::text AS t
+          FROM pg_trigger g JOIN pg_class c ON c.oid = g.tgrelid
+          JOIN pg_namespace n ON n.oid = c.relnamespace
+         WHERE NOT g.tgisinternal AND n.nspname IN ('public', 'drizzle')) triggers),
     'ledger', (SELECT json_agg(hash ORDER BY id) FROM drizzle.__drizzle_migrations)
   ) AS snapshot`;
 
@@ -73,6 +80,14 @@ describe("migrate.sh", { timeout: 120_000 }, () => {
 
     expect(tables).toEqual(["drizzle.__drizzle_migrations", "public.nodes", "public.users"]);
     expect(ledger).toHaveLength(4);
+  });
+
+  // The rerun's snapshot covers these too, so a second run that changes them is caught.
+  it("installs pg_trgm in public, and the enabled type trigger on nodes", async () => {
+    const { extensions, triggers } = await snapshot();
+
+    expect(extensions).toContain("pg_trgm public");
+    expect(triggers).toEqual([expect.stringMatching(/^CREATE TRIGGER nodes_type_immutable .* O$/)]);
   });
 
   it("changes nothing when it runs again", async () => {
