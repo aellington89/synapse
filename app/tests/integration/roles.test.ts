@@ -10,7 +10,7 @@ import { appRole, inRolledBackTransaction, superuser, withClient } from "@/tests
 const DATABASE = "synapse_test";
 
 // The graph's tables, which synapse_app reads and writes but can't truncate or alter.
-const GRAPH_TABLES = ["nodes"];
+const GRAPH_TABLES = ["nodes", "external_ids"];
 
 const asApp = (statement: string) =>
   inRolledBackTransaction(appRole(process.env, DATABASE), (client) => client.query(statement));

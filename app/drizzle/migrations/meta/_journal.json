@@ -29,6 +29,13 @@
       "when": 1796491441037,
       "tag": "0003_nodes_type_immutable",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1796500406170,
+      "tag": "0004_external_ids",
+      "breakpoints": true
     }
   ]
 }

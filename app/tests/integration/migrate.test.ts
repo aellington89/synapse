@@ -84,8 +84,13 @@ describe("migrate.sh", { timeout: 120_000 }, () => {
   it("leaves the app's tables and the migration ledger in synapse_test", async () => {
     const { tables, ledger } = await snapshot();
 
-    expect(tables).toEqual(["drizzle.__drizzle_migrations", "public.nodes", "public.users"]);
-    expect(ledger).toHaveLength(4);
+    expect(tables).toEqual([
+      "drizzle.__drizzle_migrations",
+      "public.external_ids",
+      "public.nodes",
+      "public.users",
+    ]);
+    expect(ledger).toHaveLength(5);
   });
 
   // The rerun's snapshot covers these too, so a second run that changes them is caught.
