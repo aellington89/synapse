@@ -30,7 +30,7 @@ function sqlList(values: readonly string[]): SQL {
   return sql.raw(values.map((value) => `'${value}'`).join(", "));
 }
 
-/** Who may see a node: always `private` until Phase 6 adds sharing. */
+/** Who may see a node. `private` is the default; `shared` and `public` are for Phase 6. */
 export const VISIBILITIES = ["private", "shared", "public"] as const;
 
 /** Postgres's full-text document type, which Drizzle has no column for. */

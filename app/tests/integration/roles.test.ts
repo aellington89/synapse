@@ -30,7 +30,8 @@ describe("synapse_app", () => {
       [`truncate ${table}`, `TRUNCATE ${table}`],
       [`alter ${table}`, `ALTER TABLE ${table} ADD COLUMN intruder int`],
     ]),
-    // The ways to switch off the rule that a node's type is fixed: the superuser owns them all.
+    // The ways to switch off the rule that a node's type is fixed. The superuser owns the table
+    // and the function, and synapse_app has no CREATE on public.
     ["drop the type trigger", "DROP TRIGGER nodes_type_immutable ON nodes"],
     ["disable the type trigger", "ALTER TABLE nodes DISABLE TRIGGER nodes_type_immutable"],
     [

@@ -36,9 +36,9 @@ Layout of `app/`, the only Node package (run npm commands there, or with `npm --
 - `tests/unit/`: Vitest, `*.test.ts` in node and `*.test.tsx` in jsdom. `tests/integration/`:
   against `synapse_test` (Postgres). `tests/support/`: the guards that keep the tests off the real
   `synapse` database, and `pg.ts`'s clients, where `inRolledBackTransaction` runs a case (as
-  `synapse_app`, with `appRole`) and rolls it back. `e2e/`: Playwright, against the production build on `E2E_PORT` (default
-  3102). It needs Postgres up and migrated, since its readiness check is `/api/health`, and
-  `playwright.config.ts` refuses any database but `synapse_test` as it loads.
+  `synapse_app`, with `appRole`) and rolls it back. `e2e/`: Playwright, against the production
+  build on `E2E_PORT` (default 3102). It needs Postgres up and migrated, since its readiness check
+  is `/api/health`, and `playwright.config.ts` refuses any database but `synapse_test` as it loads.
 
 Outside `app/`, `scripts/check-docs.mjs` is the docs check (links, repo paths, sentence-case
 headings, American spelling), on `scripts/docs-lint.mjs`: a copy of dev_process's

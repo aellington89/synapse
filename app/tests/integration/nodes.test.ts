@@ -2,6 +2,8 @@
 // (AC2), a node's defaults (AC7), and the generated search column and pg_trgm (AC8). Each case
 // runs in a transaction that's rolled back, so it leaves nothing behind.
 
+import { randomUUID } from "node:crypto";
+
 import { type Client, DatabaseError } from "pg";
 import { describe, expect, it } from "vitest";
 
@@ -9,6 +11,10 @@ import { appRole, inRolledBackTransaction } from "@/tests/support/pg";
 
 const asApp = <T>(fn: (client: Client) => Promise<T>) =>
   inRolledBackTransaction(appRole(process.env, "synapse_test"), fn);
+
+// Local development uses synapse_test too, so a name that must be unique gets this run's suffix:
+// a theme called "Memory" made in the dev server can't collide with a case.
+const RUN = randomUUID().slice(0, 8);
 
 /** Inserts a node and returns its id. */
 async function insertNode(client: Client, type: string, title: string, body?: string) {
@@ -43,11 +49,12 @@ const insertMetadata =
       metadata,
     ]);
 
+// The second time in another case.
 const insertTwice =
   (type: string): Write =>
   async (client) => {
-    await insertNode(client, type, "Cyberpunk");
-    await insertNode(client, type, "cyberPUNK");
+    await insertNode(client, type, `Cyberpunk ${RUN}`);
+    await insertNode(client, type, `cyberPUNK ${RUN}`);
   };
 
 describe("nodes", () => {
@@ -76,9 +83,9 @@ describe("nodes", () => {
     ["metadata that's an array", "23514", "nodes_metadata_is_object", insertMetadata("[]")],
     ["metadata that's a string", "23514", "nodes_metadata_is_object", insertMetadata('"x"')],
     ["metadata that's JSON null", "23514", "nodes_metadata_is_object", insertMetadata("null")],
-    ["a theme's name twice, in another case", "23505", "nodes_unique_name", insertTwice("theme")],
-    ["a trope's name twice, in another case", "23505", "nodes_unique_name", insertTwice("trope")],
-    ["a tone's name twice, in another case", "23505", "nodes_unique_name", insertTwice("tone")],
+    ["a theme's name twice", "23505", "nodes_unique_name", insertTwice("theme")],
+    ["a trope's name twice", "23505", "nodes_unique_name", insertTwice("trope")],
+    ["a tone's name twice", "23505", "nodes_unique_name", insertTwice("tone")],
     ["a universe's name twice", "23505", "nodes_unique_name", insertTwice("universe")],
     ["a genre's name twice", "23505", "nodes_unique_name", insertTwice("genre")],
     ["a sub-genre's name twice", "23505", "nodes_unique_name", insertTwice("subgenre")],
@@ -108,15 +115,15 @@ describe("nodes", () => {
     [
       "a theme and a trope with the same name",
       async (c) => {
-        await insertNode(c, "theme", "Memory");
-        await insertNode(c, "trope", "Memory");
+        await insertNode(c, "theme", `Memory ${RUN}`);
+        await insertNode(c, "trope", `Memory ${RUN}`);
       },
     ],
     [
       "a genre and a sub-genre with the same name",
       async (c) => {
-        await insertNode(c, "genre", "Noir");
-        await insertNode(c, "subgenre", "Noir");
+        await insertNode(c, "genre", `Noir ${RUN}`);
+        await insertNode(c, "subgenre", `Noir ${RUN}`);
       },
     ],
     [
