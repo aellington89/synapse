@@ -271,7 +271,8 @@ describe("validateEdge: credit roles (AC6)", () => {
     ["a role in another case", { roles: ["Director"] }],
     ["roles that aren't a list", { roles: "director" }],
     ["a role that isn't a string", { roles: [1] }],
-    ["a list with a hole", { roles: new Array(1) }],
+    // A role and a hole: every() would skip the hole and accept it.
+    ["a list with a hole", { roles: Object.assign(new Array(2), { 0: "director" }) }],
     ["a key beside roles", { roles: ["director"], primary: true }],
     ["null", null],
     ["an array", [["director"]]],
