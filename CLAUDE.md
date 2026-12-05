@@ -25,14 +25,18 @@ Layout of `app/`, the only Node package (run npm commands there, or with `npm --
   edge types with the node types each joins (`edge-types.ts`), where `validateEdge` checks every
   edge write except merge's (1.6).
 - `drizzle/`: `schema.ts`, and the migrations `npm run db:generate` writes from it into
-  `drizzle/migrations/`. Migrations are forward-only.
+  `drizzle/migrations/`. Migrations are forward-only. What drizzle-kit can't model, such as an
+  extension or a trigger, goes in a custom migration (`npm run db:generate -- --custom
+  --name=<name>`). A check or index predicate that lists values builds the list with
+  `schema.ts`'s `sqlList`, because drizzle-kit writes a parameter there as `$1`.
 - `scripts/`: the app's scripts, run with `tsx`. `check-audit.ts` is the audit gate, and
   `audit-allowlist.ts` is what it decides, against `.audit-allowlist`. `migrate.sh` (with its SQL
   in `app/scripts/sql/`) is the only way to migrate: it creates the databases and the `synapse_app`
   role, applies the migrations, then the grants. The `migrate` service runs it on every `up`.
 - `tests/unit/`: Vitest, `*.test.ts` in node and `*.test.tsx` in jsdom. `tests/integration/`:
   against `synapse_test` (Postgres). `tests/support/`: the guards that keep the tests off the real
-  `synapse` database. `e2e/`: Playwright, against the production build on `E2E_PORT` (default
+  `synapse` database, and `pg.ts`'s clients, where `inRolledBackTransaction` runs a case (as
+  `synapse_app`, with `appRole`) and rolls it back. `e2e/`: Playwright, against the production build on `E2E_PORT` (default
   3102). It needs Postgres up and migrated, since its readiness check is `/api/health`, and
   `playwright.config.ts` refuses any database but `synapse_test` as it loads.
 
