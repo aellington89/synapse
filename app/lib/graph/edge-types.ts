@@ -65,4 +65,3 @@ export const EDGE_TYPES = {
 } as const satisfies Record<string, EdgeTypeDefinition>;
 
 export type EdgeType = keyof typeof EDGE_TYPES;
-
