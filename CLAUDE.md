@@ -22,7 +22,8 @@ Layout of `app/`, the only Node package (run npm commands there, or with `npm --
   `synapse_app` on `DATABASE_URL`. Use its `db` rather than a new `Pool`: its pool has the
   `error` listener and the 5-second timeouts the health check relies on. `lib/graph/` is the
   graph's vocabulary, defined once: the node types and their groups (`node-types.ts`), and the
-  edge types with the node types each joins (`edge-types.ts`).
+  edge types with the node types each joins (`edge-types.ts`), where `validateEdge` checks every
+  edge write except merge's (1.6).
 - `drizzle/`: `schema.ts`, and the migrations `npm run db:generate` writes from it into
   `drizzle/migrations/`. Migrations are forward-only.
 - `scripts/`: the app's scripts, run with `tsx`. `check-audit.ts` is the audit gate, and
