@@ -5,6 +5,7 @@ import {
   index,
   jsonb,
   pgTable,
+  primaryKey,
   smallint,
   text,
   timestamp,
@@ -32,6 +33,18 @@ function sqlList(values: readonly string[]): SQL {
 
 /** Who may see a node. `private` is the default; `shared` and `public` are for Phase 6. */
 export const VISIBILITIES = ["private", "shared", "public"] as const;
+
+/** Where an external id comes from: the provider, and the kind of record it names there. */
+export const EXTERNAL_ID_SOURCES = [
+  "tmdb_movie",
+  "tmdb_tv",
+  "tmdb_person",
+  "igdb_game",
+  "openlibrary_work",
+  "openlibrary_author",
+  "musicbrainz_release_group",
+  "musicbrainz_artist",
+] as const;
 
 /** Postgres's full-text document type, which Drizzle has no column for. */
 const tsvector = customType<{ data: string }>({ dataType: () => "tsvector" });
@@ -94,5 +107,25 @@ export const nodes = pgTable(
       .where(sql`${table.type} IN (${sqlList(UNIQUE_NAME_TYPES)})`),
     index("nodes_search_idx").using("gin", table.search),
     index("nodes_title_trgm_idx").using("gin", table.title.op("gin_trgm_ops")),
+  ],
+);
+
+// A node's ids at the providers (Phase 1 §4, Deduplicating titles). The key includes the source,
+// because TMDB's movie 603 and TV series 603 are different titles. A node may hold several ids
+// from one source, since Open Library has duplicate works.
+export const externalIds = pgTable(
+  "external_ids",
+  {
+    nodeId: uuid("node_id")
+      .notNull()
+      .references(() => nodes.id, { onDelete: "cascade" }),
+    source: text("source", { enum: EXTERNAL_ID_SOURCES }).notNull(),
+    externalId: text("external_id").notNull(),
+  },
+  (table) => [
+    primaryKey({ name: "external_ids_pkey", columns: [table.source, table.externalId] }),
+    check("external_ids_source_check", sql`${table.source} IN (${sqlList(EXTERNAL_ID_SOURCES)})`),
+    check("external_ids_external_id_not_blank", sql`${table.externalId} ~ '\\S'`),
+    index("external_ids_node_id_idx").on(table.nodeId),
   ],
 );
