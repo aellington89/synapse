@@ -308,12 +308,12 @@ issues 1.4 and 1.6 to 1.9 don't depend on one another and can go in any order. 1
 and 1.18 can start as soon as their dependencies merge. Every issue leaves `main` releasable,
 because each adds its own navigation entry (§4).
 
-The proposal was accepted with 20 issues and 23 PRs. Since then, 1.2 has grown to four PRs and
-1.20 has joined the table, for 21 issues and 27 PRs; 1.21 (#54) was filed after acceptance and
-is planned in its own issue. At acceptance, ten M issues and ten S issues came to about 40
-working days at most, or about eight weeks. That's four weeks more than the research's estimate.
-Music search, covers, backups, and the release pipeline were added, and 1.1, 1.4, and the Atlas
-work were split.
+The proposal was accepted with 20 issues and 23 PRs. Since then, 1.1 and 1.2 have each grown to
+four PRs and 1.20 has joined the table, for 21 issues and 29 PRs; 1.21 (#54) was filed after
+acceptance and is planned in its own issue. At acceptance, ten M issues and ten S issues came to
+about 40 working days at most, or about eight weeks. That's four weeks more than the research's
+estimate. Music search, covers, backups, and the release pipeline were added, and 1.1, 1.4, and the
+Atlas work were split.
 
 ## 7. UI and UX specifications
 
