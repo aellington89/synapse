@@ -22,6 +22,13 @@
       "when": 1796491430679,
       "tag": "0002_nodes",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1796491441037,
+      "tag": "0003_nodes_type_immutable",
+      "breakpoints": true
     }
   ]
 }
