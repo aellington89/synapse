@@ -26,6 +26,7 @@ async function insertNode(client: Client, type: string, title: string, body?: st
   return rows[0].id;
 }
 
+/** Gives a node an external id. */
 async function insertExternalId(client: Client, nodeId: string, source: string, id: string) {
   await client.query(
     "INSERT INTO external_ids (node_id, source, external_id) VALUES ($1, $2, $3)",
