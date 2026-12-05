@@ -1,0 +1,65 @@
+// The graph's node types (Phase 1 §5, as amended in #5), defined once, with the groups the edge
+// types are built from (edge-types.ts).
+
+/**
+ * Every node type. `track` and `podcast` are allowed now so Phase 2 needs no new check, but no
+ * edge type accepts them until Phase 2 adds them to TITLE_TYPES.
+ */
+export const NODE_TYPES = [
+  "film",
+  "tv",
+  "game",
+  "book",
+  "album",
+  "track",
+  "podcast",
+  "person",
+  "group",
+  "studio",
+  "label",
+  "theme",
+  "trope",
+  "tone",
+  "universe",
+  "genre",
+  "subgenre",
+  "moment",
+] as const;
+
+export type NodeType = (typeof NODE_TYPES)[number];
+
+/** What you watch, play, read, or listen to. Phase 2 adds `track` and `podcast` (§5.1). */
+export const TITLE_TYPES = [
+  "film",
+  "tv",
+  "game",
+  "book",
+  "album",
+] as const satisfies readonly NodeType[];
+
+/** Who's credited on a title, or influenced one. */
+export const ENTITY_TYPES = [
+  "person",
+  "group",
+  "studio",
+  "label",
+] as const satisfies readonly NodeType[];
+
+/** What a title is tagged with. */
+export const TAG_TYPES = ["theme", "trope", "tone"] as const satisfies readonly NodeType[];
+
+/** A title's genres. Each sub-genre has one parent genre. */
+export const GENRE_TYPES = ["genre", "subgenre"] as const satisfies readonly NodeType[];
+
+/**
+ * The types whose names are unique within the type, ignoring case (`nodes_unique_name`), and that
+ * merge applies to (1.6).
+ */
+export const UNIQUE_NAME_TYPES = [
+  "theme",
+  "trope",
+  "tone",
+  "universe",
+  "genre",
+  "subgenre",
+] as const satisfies readonly NodeType[];

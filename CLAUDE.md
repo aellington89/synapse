@@ -20,7 +20,9 @@ Layout of `app/`, the only Node package (run npm commands there, or with `npm --
   `tailwind-merge`, the packages #4's spec lists, so components carry over (ADR 0003).
 - `lib/`: shared code. `lib/utils.ts` has `cn`, and `lib/db/` is the Drizzle client, as
   `synapse_app` on `DATABASE_URL`. Use its `db` rather than a new `Pool`: its pool has the
-  `error` listener and the 5-second timeouts the health check relies on.
+  `error` listener and the 5-second timeouts the health check relies on. `lib/graph/` is the
+  graph's vocabulary, defined once: the node types and their groups (`node-types.ts`), and the
+  edge types with the node types each joins (`edge-types.ts`).
 - `drizzle/`: `schema.ts`, and the migrations `npm run db:generate` writes from it into
   `drizzle/migrations/`. Migrations are forward-only.
 - `scripts/`: the app's scripts, run with `tsx`. `check-audit.ts` is the audit gate, and
