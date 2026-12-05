@@ -109,6 +109,12 @@ describe("nodes and external_ids", () => {
       insertFilmWithExternalId("tmdb", `4977-${RUN}`),
     ],
     [
+      "an external id source in another case",
+      "23514",
+      "external_ids_source_check",
+      insertFilmWithExternalId("TMDB_movie", `4977-${RUN}`),
+    ],
+    [
       "an empty external id",
       "23514",
       "external_ids_external_id_not_blank",
@@ -119,6 +125,18 @@ describe("nodes and external_ids", () => {
       "23514",
       "external_ids_external_id_not_blank",
       insertFilmWithExternalId("tmdb_movie", "  "),
+    ],
+    [
+      "an external id of only a tab and a newline",
+      "23514",
+      "external_ids_external_id_not_blank",
+      insertFilmWithExternalId("tmdb_movie", "\t\n"),
+    ],
+    [
+      "an external id for a node that doesn't exist",
+      "23503",
+      "external_ids_node_id_nodes_id_fk",
+      (c) => insertExternalId(c, randomUUID(), "tmdb_movie", `4977-${RUN}`),
     ],
     [
       "the same source and external id on two nodes",
@@ -150,6 +168,15 @@ describe("nodes and external_ids", () => {
       async (c) => {
         await insertNode(c, "film", "Solaris");
         await insertNode(c, "film", "Solaris");
+      },
+    ],
+    // Open Library has duplicate works, so a book may hold both.
+    [
+      "two ids from one source on one node",
+      async (c) => {
+        const book = await insertNode(c, "book", "Solaris");
+        await insertExternalId(c, book, "openlibrary_work", `OL1W-${RUN}`);
+        await insertExternalId(c, book, "openlibrary_work", `OL2W-${RUN}`);
       },
     ],
     [
