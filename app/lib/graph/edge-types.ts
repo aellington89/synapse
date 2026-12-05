@@ -105,8 +105,10 @@ export function validateEdge(
   input: EdgeInput,
   options: { writer?: EdgeWriter } = {},
 ): { ok: true; edge: ValidEdge } | { ok: false; reason: EdgeRejection } {
-  // Own keys only, so `constructor` or `__proto__` isn't a type.
-  if (!Object.hasOwn(EDGE_TYPES, input.type)) return { ok: false, reason: "unknown_type" };
+  // A string and an own key, so `["tagged"]`, `constructor`, or `__proto__` isn't a type.
+  if (typeof input.type !== "string" || !Object.hasOwn(EDGE_TYPES, input.type)) {
+    return { ok: false, reason: "unknown_type" };
+  }
   const type = input.type as EdgeType;
   const definition: EdgeTypeDefinition = EDGE_TYPES[type];
   const { source, target } = input;

@@ -85,6 +85,12 @@ describe("EDGE_TYPES", () => {
       metadata: type === "credit" ? "credit" : type === "in_genre" ? "genre" : "none",
     });
   });
+
+  // validateEdge checks the ends, then swaps them, which is only safe when they match.
+  it.each(Object.entries(EDGE_TYPES).filter(([, edge]) => edge.symmetric))(
+    "allows the same node types at both ends of symmetric %s",
+    (_, edge) => expect(sorted(edge.source)).toEqual(sorted(edge.target)),
+  );
 });
 
 describe("CREDIT_ROLES", () => {
@@ -213,6 +219,13 @@ describe("validateEdge: self-loops, unknown types, and the order of checks (AC6)
       expect(outcome(validateEdge(input(type, "film", "theme")))).toBe("unknown_type");
     },
   );
+
+  // Object.hasOwn would read ["tagged"] as the key "tagged".
+  it("refuses a type that isn't a string", () => {
+    const edge = { ...input("tagged", "film", "theme"), type: ["tagged"] as unknown as string };
+
+    expect(outcome(validateEdge(edge))).toBe("unknown_type");
+  });
 
   it.each([
     [
