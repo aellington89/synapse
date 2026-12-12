@@ -293,7 +293,7 @@ describe("edges", () => {
          RETURNING origin, status, weight, rationale, metadata`,
         [
           await insertNode(client, "film", "Paprika"),
-          await insertNode(client, "theme", `Up ${RUN}`),
+          await insertNode(client, "theme", `Dreams ${RUN}`),
         ],
       ),
     );
