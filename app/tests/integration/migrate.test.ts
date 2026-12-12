@@ -86,11 +86,12 @@ describe("migrate.sh", { timeout: 120_000 }, () => {
 
     expect(tables).toEqual([
       "drizzle.__drizzle_migrations",
+      "public.edges",
       "public.external_ids",
       "public.nodes",
       "public.users",
     ]);
-    expect(ledger).toHaveLength(5);
+    expect(ledger).toHaveLength(6);
   });
 
   // The rerun's snapshot covers these too, so a second run that changes them is caught.
