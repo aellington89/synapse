@@ -52,7 +52,7 @@ export const EXTERNAL_ID_SOURCES = [
 /** How an edge was made: by hand, from a provider's metadata, or by an import (Phase 2). */
 export const EDGE_ORIGINS = ["manual", "metadata", "import"] as const;
 
-/** Whether an edge is in the graph: `accepted`, or a `suggested` one not yet decided or `rejected`. */
+/** An edge's state: `accepted` (in the graph), `suggested` (awaiting a decision), or `rejected`. */
 export const EDGE_STATUSES = ["accepted", "suggested", "rejected"] as const;
 
 /** Postgres's full-text document type, which Drizzle has no column for. */
