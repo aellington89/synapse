@@ -6,13 +6,16 @@ import {
   jsonb,
   pgTable,
   primaryKey,
+  real,
   smallint,
   text,
   timestamp,
+  unique,
   uniqueIndex,
   uuid,
 } from "drizzle-orm/pg-core";
 
+import { EDGE_TYPES, type EdgeType } from "../lib/graph/edge-types";
 import { NODE_TYPES, UNIQUE_NAME_TYPES } from "../lib/graph/node-types";
 
 /**
@@ -45,6 +48,12 @@ export const EXTERNAL_ID_SOURCES = [
   "musicbrainz_release_group",
   "musicbrainz_artist",
 ] as const;
+
+/** How an edge was made: by hand, from a provider's metadata, or by an import (Phase 2). */
+export const EDGE_ORIGINS = ["manual", "metadata", "import"] as const;
+
+/** An edge's state: `accepted` (in the graph), `suggested` (awaiting a decision), or `rejected`. */
+export const EDGE_STATUSES = ["accepted", "suggested", "rejected"] as const;
 
 /** Postgres's full-text document type, which Drizzle has no column for. */
 const tsvector = customType<{ data: string }>({ dataType: () => "tsvector" });
@@ -127,5 +136,57 @@ export const externalIds = pgTable(
     check("external_ids_source_check", sql`${table.source} IN (${sqlList(EXTERNAL_ID_SOURCES)})`),
     check("external_ids_external_id_not_blank", sql`${table.externalId} ~ '\\S'`),
     index("external_ids_node_id_idx").on(table.nodeId),
+  ],
+);
+
+// The graph's typed edges (Phase 1 §5.1). The database checks neither end's node type, so every
+// write except merge's (1.6) goes through validateEdge, with both ends read from their rows. A
+// `related` edge is undirected, so it's stored once, with the lower id as its source.
+export const edges = pgTable(
+  "edges",
+  {
+    id: uuid("id")
+      .primaryKey()
+      .default(sql`uuidv7()`),
+    sourceId: uuid("source_id")
+      .notNull()
+      .references(() => nodes.id, { onDelete: "cascade" }),
+    targetId: uuid("target_id")
+      .notNull()
+      .references(() => nodes.id, { onDelete: "cascade" }),
+    type: text("type").$type<EdgeType>().notNull(),
+    weight: real("weight").notNull().default(0.5),
+    origin: text("origin", { enum: EDGE_ORIGINS }).notNull().default("manual"),
+    status: text("status", { enum: EDGE_STATUSES }).notNull().default("accepted"),
+    rationale: text("rationale"),
+    metadata: jsonb("metadata").$type<Record<string, unknown>>().notNull().default({}),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    check("edges_type_check", sql`${table.type} IN (${sqlList(Object.keys(EDGE_TYPES))})`),
+    // Refuses NaN too, which Postgres sorts above every number.
+    check("edges_weight_range", sql`${table.weight} >= 0 AND ${table.weight} <= 1`),
+    check("edges_origin_check", sql`${table.origin} IN (${sqlList(EDGE_ORIGINS)})`),
+    check("edges_status_check", sql`${table.status} IN (${sqlList(EDGE_STATUSES)})`),
+    check("edges_metadata_is_object", sql`jsonb_typeof(${table.metadata}) = 'object'`),
+    check("edges_no_self_loop", sql`${table.sourceId} <> ${table.targetId}`),
+    check(
+      "edges_related_ordered",
+      sql`${table.type} <> 'related' OR ${table.sourceId} < ${table.targetId}`,
+    ),
+    // Also serves lookups by source.
+    unique("edges_source_target_type_unique").on(table.sourceId, table.targetId, table.type),
+    // A moment belongs to one title, a title has at most one primary genre, and a sub-genre has
+    // at most one parent: the genre actions (#53) keep it at exactly one.
+    uniqueIndex("edges_one_title_per_moment")
+      .on(table.sourceId)
+      .where(sql`${table.type} = 'moment_of'`),
+    uniqueIndex("edges_one_primary_genre")
+      .on(table.sourceId)
+      .where(sql`${table.type} = 'in_genre' AND ${table.metadata} @> '{"primary": true}'`),
+    uniqueIndex("edges_one_parent_genre")
+      .on(table.sourceId)
+      .where(sql`${table.type} = 'subgenre_of'`),
+    index("edges_target_id_idx").on(table.targetId),
   ],
 );
