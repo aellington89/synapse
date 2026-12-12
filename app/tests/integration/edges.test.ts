@@ -121,12 +121,7 @@ describe("edges", () => {
       "edges_status_check",
       filmToTheme("tagged", { status: "pending" }),
     ],
-    [
-      "a weight below 0",
-      "23514",
-      "edges_weight_range",
-      filmToTheme("tagged", { weight: "-0.1" }),
-    ],
+    ["a weight below 0", "23514", "edges_weight_range", filmToTheme("tagged", { weight: "-0.1" })],
     ["a weight above 1", "23514", "edges_weight_range", filmToTheme("tagged", { weight: "1.1" })],
     // Postgres sorts NaN above every number, so it's above 1.
     ["a weight of NaN", "23514", "edges_weight_range", filmToTheme("tagged", { weight: "NaN" })],
@@ -199,7 +194,7 @@ describe("edges", () => {
       "a source that doesn't exist",
       "23503",
       "edges_source_id_nodes_id_fk",
-      async (c) => insertEdge(c, randomUUID(), await insertNode(c, "film", "Up"), "related"),
+      async (c) => insertEdge(c, randomUUID(), await insertNode(c, "film", "Up"), "sequel_of"),
     ],
     [
       "a target that doesn't exist",
@@ -296,7 +291,10 @@ describe("edges", () => {
       client.query(
         `INSERT INTO edges (source_id, target_id, type) VALUES ($1, $2, 'tagged')
          RETURNING origin, status, weight, rationale, metadata`,
-        [await insertNode(client, "film", "Paprika"), await insertNode(client, "theme", `Up ${RUN}`)],
+        [
+          await insertNode(client, "film", "Paprika"),
+          await insertNode(client, "theme", `Up ${RUN}`),
+        ],
       ),
     );
 

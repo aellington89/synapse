@@ -36,6 +36,13 @@
       "when": 1796500406170,
       "tag": "0004_external_ids",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1797102889965,
+      "tag": "0005_edges",
+      "breakpoints": true
     }
   ]
 }
