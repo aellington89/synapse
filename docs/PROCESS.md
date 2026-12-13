@@ -15,6 +15,10 @@ None. Synapse is a new repository and starts on the shared process as it is.
       code (lockfiles and generated files aside), and a part estimated past about 400 is split
       before `stage: ready`. #4 was planned in two parts and shipped in four, each split found
       mid-implementation.
+- [ ] Tests are estimated from their cases, not their files: Prettier gives each `it.each` row,
+      and each entry of a long list, lines of its own, so a table-driven integration case comes
+      to about 9 lines with its setup. #5 was planned in four parts and shipped in six: its
+      test files ran about twice their estimates.
 - [ ] A criterion that waits on an outside event, such as the first Dependabot PR, names
       evidence that exists before the closing PR merges, such as the job's log. The event
       itself goes to a follow-up chore (#4's AC9 and #59).

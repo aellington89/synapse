@@ -15,3 +15,12 @@ sections when a release is cut.
   least-privilege role for the app, and the app on `127.0.0.1:3002`, beside a running
   finance-stack. The home page follows your system's light or dark theme, with a toggle, and
   `GET /api/health` reports whether the app can reach its database.
+
+### Internal
+
+- **1.2 Data Model** (2026-12-12) — The storage everything you log will live in, with nothing
+  to see until 1.3: titles, people, tags, genres, universes, and moments as nodes of a graph,
+  with their provider ids, typed edges between them, and each consumption with its resonance
+  and its private mood and context. The database refuses what would corrupt the graph, such
+  as a duplicate tag, a moment with two titles, or a node whose type changes, and
+  `validateEdge` checks which node types each edge may join.

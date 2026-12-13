@@ -2,6 +2,7 @@ import { type SQL, sql } from "drizzle-orm";
 import {
   check,
   customType,
+  date,
   index,
   jsonb,
   pgTable,
@@ -54,6 +55,18 @@ export const EDGE_ORIGINS = ["manual", "metadata", "import"] as const;
 
 /** An edge's state: `accepted` (in the graph), `suggested` (awaiting a decision), or `rejected`. */
 export const EDGE_STATUSES = ["accepted", "suggested", "rejected"] as const;
+
+/** Where a consumption stands. A title can have several, for rewatches and replays. */
+export const CONSUMPTION_STATES = [
+  "planned",
+  "in_progress",
+  "paused",
+  "finished",
+  "abandoned",
+] as const;
+
+/** How a consumption was logged: by hand. Phase 2 adds `import`. */
+export const CONSUMPTION_SOURCES = ["manual"] as const;
 
 /** Postgres's full-text document type, which Drizzle has no column for. */
 const tsvector = customType<{ data: string }>({ dataType: () => "tsvector" });
@@ -190,3 +203,69 @@ export const edges = pgTable(
     index("edges_target_id_idx").on(table.targetId),
   ],
 );
+
+// Each time you watched, played, read, or listened to a title (Phase 1 §4, Consumption states).
+export const consumptions = pgTable(
+  "consumptions",
+  {
+    id: uuid("id")
+      .primaryKey()
+      .default(sql`uuidv7()`),
+    nodeId: uuid("node_id")
+      .notNull()
+      .references(() => nodes.id, { onDelete: "cascade" }),
+    startedOn: date("started_on"),
+    finishedOn: date("finished_on"),
+    state: text("state", { enum: CONSUMPTION_STATES }).notNull(),
+    platform: text("platform"),
+    source: text("source", { enum: CONSUMPTION_SOURCES }).notNull().default("manual"),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    check("consumptions_state_check", sql`${table.state} IN (${sqlList(CONSUMPTION_STATES)})`),
+    check("consumptions_source_check", sql`${table.source} IN (${sqlList(CONSUMPTION_SOURCES)})`),
+    // Passes when either date is null.
+    check("consumptions_dates_ordered", sql`${table.finishedOn} >= ${table.startedOn}`),
+    index("consumptions_node_id_idx").on(table.nodeId),
+  ],
+);
+
+// How a consumption landed, each dimension 0 to 10 (Phase 1 §4, Resonance scale). The note is
+// private, and like consumption_context it's never on nodes, so search and /api/graph can't
+// reach it (Phase 1 §4, Private fields).
+export const resonance = pgTable(
+  "resonance",
+  {
+    consumptionId: uuid("consumption_id")
+      .primaryKey()
+      .references(() => consumptions.id, { onDelete: "cascade" }),
+    rating: smallint("rating"),
+    emotional: smallint("emotional"),
+    intellectual: smallint("intellectual"),
+    aesthetic: smallint("aesthetic"),
+    revisit: smallint("revisit"),
+    changedThinking: smallint("changed_thinking"),
+    note: text("note"),
+  },
+  (table) =>
+    [
+      table.rating,
+      table.emotional,
+      table.intellectual,
+      table.aesthetic,
+      table.revisit,
+      table.changedThinking,
+    ].map((column) =>
+      check(`resonance_${column.name}_range`, sql`${column} >= 0 AND ${column} <= 10`),
+    ),
+);
+
+// The private mood and context of a consumption, in a table of their own (Phase 1 §4, Private
+// fields).
+export const consumptionContext = pgTable("consumption_context", {
+  consumptionId: uuid("consumption_id")
+    .primaryKey()
+    .references(() => consumptions.id, { onDelete: "cascade" }),
+  mood: text("mood"),
+  context: text("context"),
+});
