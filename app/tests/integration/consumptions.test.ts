@@ -37,7 +37,7 @@ async function insertFilm(client: Client, title = "Paprika") {
   return rows[0].id;
 }
 
-/** Inserts a consumption of `nodeId`, finished unless `columns` says otherwise, and returns its id. */
+/** Inserts a consumption of `nodeId`, finished unless `columns` says otherwise; returns its id. */
 async function insertConsumption(client: Client, nodeId: string, columns: Columns = {}) {
   const values = { state: "finished", ...columns };
   const names = Object.keys(values);
