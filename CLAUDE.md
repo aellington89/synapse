@@ -55,6 +55,9 @@ Conventions:
   Postgres, on loopback.
 - Local development and the tests use `synapse_test`, through `app/.env.local` (from
   `app/.env.local.example`), never `synapse`.
+- A constraint test asserts the SQLSTATE and `DatabaseError.constraint`, sets up its row so only
+  that constraint can fire, and suffixes unique names and ids with the file's per-run `RUN`, so
+  dev rows in `synapse_test` can't collide (`app/tests/integration/nodes.test.ts`).
 
 Gotchas:
 
@@ -68,6 +71,10 @@ Gotchas:
   install, `docker compose down` here (it keeps the volume), then run `docker compose -p
   synapse-fresh up --build` in the clone, which gets its own empty volume. Remove it with
   `down -v` under the same `-p`, never without.
+- Postgres's `\s` doesn't match a no-break space (U+00A0), which JS `trim()` strips, so
+  `nodes_title_trimmed` lets `"Cyberpunk "` through: any writer trims titles with `trim()`
+  first. A decimal written to a `smallint` is rounded before its check runs (10.4 is stored as
+  10), so an action refuses non-integers itself.
 
 ## Commands
 
