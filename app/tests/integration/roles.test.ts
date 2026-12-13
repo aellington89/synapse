@@ -9,8 +9,15 @@ import { appRole, inRolledBackTransaction, superuser, withClient } from "@/tests
 
 const DATABASE = "synapse_test";
 
-// The graph's tables, which synapse_app reads and writes but can't truncate or alter.
-const GRAPH_TABLES = ["nodes", "external_ids", "edges"];
+// The data model's tables, which synapse_app reads and writes but can't truncate or alter.
+const DATA_TABLES = [
+  "nodes",
+  "external_ids",
+  "edges",
+  "consumptions",
+  "resonance",
+  "consumption_context",
+];
 
 const asApp = (statement: string) =>
   inRolledBackTransaction(appRole(process.env, DATABASE), (client) => client.query(statement));
@@ -26,7 +33,7 @@ describe("synapse_app", () => {
     ["update users", "UPDATE users SET username = username"],
     ["delete from users", "DELETE FROM users"],
     ["read the migration ledger", "SELECT * FROM drizzle.__drizzle_migrations"],
-    ...GRAPH_TABLES.flatMap((table) => [
+    ...DATA_TABLES.flatMap((table) => [
       [`truncate ${table}`, `TRUNCATE ${table}`],
       [`alter ${table}`, `ALTER TABLE ${table} ADD COLUMN intruder int`],
     ]),
@@ -55,7 +62,7 @@ describe("synapse_app", () => {
     await expect(asApp("SELECT id, username, password_hash FROM users")).resolves.toBeDefined();
   });
 
-  it.each(GRAPH_TABLES)("has DML on %s, and no TRUNCATE", async (table) => {
+  it.each(DATA_TABLES)("has DML on %s, and no TRUNCATE", async (table) => {
     const { rows } = await withClient(superuser(process.env, DATABASE), (client) =>
       client.query(
         // One privilege per call: a comma-separated list is true if any one of them is held.
