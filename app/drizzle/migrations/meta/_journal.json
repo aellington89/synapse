@@ -43,6 +43,13 @@
       "when": 1797102889965,
       "tag": "0005_edges",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1797129652744,
+      "tag": "0006_consumptions",
+      "breakpoints": true
     }
   ]
 }
