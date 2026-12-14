@@ -4,8 +4,11 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  BY_HAND_TYPES,
   ENTITY_TYPES,
   GENRE_TYPES,
+  hasYear,
+  NODE_TYPE_LABELS,
   NODE_TYPES,
   TAG_TYPES,
   TITLE_TYPES,
@@ -53,5 +56,47 @@ describe("node types", () => {
     ],
   ])("%s holds its types", (_, group, expected) => {
     expect(sorted(group)).toEqual(sorted(expected));
+  });
+});
+
+describe("BY_HAND_TYPES", () => {
+  // The Add form's order: titles, entities, then universe (#6).
+  it("are the ten the Add form offers, in its order", () => {
+    expect([...BY_HAND_TYPES]).toEqual([
+      "film",
+      "tv",
+      "game",
+      "book",
+      "album",
+      "person",
+      "group",
+      "studio",
+      "label",
+      "universe",
+    ]);
+  });
+});
+
+describe("NODE_TYPE_LABELS", () => {
+  it("names every type, once", () => {
+    expect(sorted(Object.keys(NODE_TYPE_LABELS))).toEqual(sorted(NODE_TYPES));
+    const labels = Object.values(NODE_TYPE_LABELS);
+    expect(new Set(labels).size).toBe(labels.length);
+  });
+
+  it.each([
+    ["film", "Film"],
+    ["tv", "TV series"],
+    ["person", "Person"],
+    ["universe", "Universe"],
+    ["subgenre", "Sub-genre"],
+  ] as const)("calls %s %s", (type, label) => {
+    expect(NODE_TYPE_LABELS[type]).toBe(label);
+  });
+});
+
+describe("hasYear", () => {
+  it.each(NODE_TYPES)("is %s a title?", (type) => {
+    expect(hasYear(type)).toBe((TITLE_TYPES as readonly string[]).includes(type));
   });
 });
