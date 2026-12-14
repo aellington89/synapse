@@ -1,13 +1,13 @@
-// What next.config.ts turns off: the two switches with which `next dev` and `next build` write
-// an AGENTS.md into app/. The repository's guidance for agents is CLAUDE.md, and upgrades follow
-// docs/PROCESS.md, so neither file block is wanted.
+// What next.config.ts turns off: the two switches with which `next dev` writes an AGENTS.md
+// into app/ on every start. The repository's guidance for agents is CLAUDE.md, and upgrades
+// follow docs/PROCESS.md, so neither block is wanted.
 
 import { describe, expect, it } from "vitest";
 
 import nextConfig from "../../next.config";
 
 describe("next.config.ts", () => {
-  it("turns off agentRules, the AGENTS.md block for a detected coding agent", () => {
+  it("turns off agentRules, the AGENTS.md block of rules for agents", () => {
     expect(nextConfig.agentRules).toBe(false);
   });
 
