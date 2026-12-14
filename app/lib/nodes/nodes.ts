@@ -16,7 +16,9 @@ const summary = { id: nodes.id, type: nodes.type, title: nodes.title, year: node
 /**
  * Inserts a node. The title is trimmed with JS `trim()` here too, not only by the form's schema,
  * so every writer strips the no-break space (U+00A0) that `nodes_title_trimmed` lets through. A
- * universe whose name is taken rejects with `nodes_unique_name` (`isUniqueViolation`).
+ * universe whose name is taken rejects with `nodes_unique_name` (`isUniqueViolation`). That
+ * aborts a transaction it runs in, so a caller that then looks up the existing universe with
+ * `findSameName` calls it outside one, on `db`, as the Add action does.
  */
 export async function createNode(
   h: DbHandle,
@@ -36,9 +38,10 @@ export async function getNode(h: DbHandle, id: string): Promise<NodeSummary | nu
 }
 
 /**
- * Up to five nodes of `type` whose title is `title`, ignoring case: by year, with no year last,
- * then in the order they were made (ids are UUIDv7). The Add action links a duplicate universe
- * with it, and 1.3.1's warning lists a title's namesakes.
+ * Up to five nodes of `type` whose title is `title`, trimmed as `createNode` trims it, ignoring
+ * case: by year, with no year last, then by id. Ids are UUIDv7, so that's the order they were
+ * made, but for two made in the same millisecond on different connections. The Add action links
+ * a duplicate universe with it, and 1.3.1's warning lists a title's namesakes.
  */
 export async function findSameName(
   h: DbHandle,
@@ -48,7 +51,7 @@ export async function findSameName(
   return h
     .select({ id: nodes.id, title: nodes.title, year: nodes.year })
     .from(nodes)
-    .where(and(eq(nodes.type, type), sql`lower(${nodes.title}) = lower(${title})`))
+    .where(and(eq(nodes.type, type), sql`lower(${nodes.title}) = lower(${title.trim()})`))
     .orderBy(sql`${nodes.year} asc nulls last`, asc(nodes.id))
     .limit(5);
 }

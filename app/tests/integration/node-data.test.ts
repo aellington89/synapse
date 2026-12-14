@@ -123,6 +123,15 @@ describe("findSameName", () => {
     expect(matches).toEqual([{ id, title: `Discworld ${RUN}`, year: null }]);
   });
 
+  it("trims the title it looks for, as createNode trims what it stores", async () => {
+    const matches = await asApp(async (h) => {
+      await createNode(h, { type: "film", title: `Akira ${RUN}`, year: 1988 });
+      return findSameName(h, "film", ` Akira ${RUN} `);
+    });
+
+    expect(matches).toMatchObject([{ title: `Akira ${RUN}`, year: 1988 }]);
+  });
+
   it("doesn't match another type, or another title", async () => {
     const matches = await asApp(async (h) => {
       await createNode(h, { type: "book", title: `Dune ${RUN}`, year: 1965 });
