@@ -101,6 +101,10 @@ describe("nodeInputSchema", () => {
       });
     });
 
+    it("says Name for a person posted with no title field", () => {
+      expect(errorsOf({ type: "person", year: "" })).toEqual({ title: ["Name is required"] });
+    });
+
     // .length would count each emoji twice, refusing 250 of them.
     it("counts characters, not UTF-16 code units", () => {
       const clapper = "\u{1F3AC}";

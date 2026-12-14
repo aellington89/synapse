@@ -8,8 +8,9 @@ import { BY_HAND_TYPES, hasYear } from "@/lib/graph/node-types";
 import { parseYear } from "@/lib/year";
 
 /**
- * The longest title or name a form accepts, in characters (code points), so an emoji counts once.
- * `nodes.title` itself has no limit.
+ * The longest title or name a form accepts, counted in code points, not UTF-16 code units, so 🎬
+ * counts once (an emoji built from several, such as a flag, counts each). `nodes.title` itself
+ * has no limit.
  */
 export const MAX_TITLE_LENGTH = 500;
 
@@ -26,8 +27,11 @@ export const nodeInputSchema = z
   .object({
     type: z.enum(BY_HAND_TYPES, { error: "Choose a type" }),
     // Missing, or not text (only a tampered post), is blank, so the check below reports it
-    // under the type's label.
-    title: z.unknown().transform((value) => (typeof value === "string" ? value.trim() : "")),
+    // under the type's label. `.optional()` lets a missing key reach the transform.
+    title: z
+      .unknown()
+      .optional()
+      .transform((value) => (typeof value === "string" ? value.trim() : "")),
     // A field that isn't on the form (an entity's Year) posts nothing.
     year: z
       .string({ error: "Year must be a whole number, like 1999 or 300 BCE" })

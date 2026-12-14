@@ -306,8 +306,8 @@ none of `moment_of`, `subgenre_of`, and `in_genre`.
 1.1 and 1.2 land first: everything else depends on 1.1, and most of it on 1.2. 1.1.1 can land
 any time after 1.1, and 1.18 waits for it, so no release is cut without sign-in. After 1.3,
 issues 1.3.1, 1.4, and 1.7 to 1.9 don't depend on one another and can go in any order, and 1.6
-follows 1.3.1. 1.10, 1.16, 1.17, and 1.18 can start as soon as their dependencies merge. Every issue leaves `main` releasable,
-because each adds its own navigation entry (§4).
+follows 1.3.1. 1.10, 1.16, 1.17, and 1.18 can start as soon as their dependencies merge. Every
+issue leaves `main` releasable, because each adds its own navigation entry (§4).
 
 The proposal was accepted with 20 issues and 23 PRs. Since then, 1.1 has grown to four PRs, 1.2
 to six, 1.3 to five, and 1.3.1 and 1.20 have joined the table, for 22 issues and 38 PRs; 1.21
