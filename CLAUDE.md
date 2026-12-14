@@ -13,7 +13,10 @@ standalone build, on `127.0.0.1:3002`). Sign-in arrives with #44.
 
 Layout of `app/`, the only Node package (run npm commands there, or with `npm --prefix app`):
 
-- `app/`: routes (App Router). `app/app/api/health/route.ts` is the public liveness check.
+- `app/`: routes (App Router). `app/app/api/health/route.ts` is the public liveness check. Pages
+  go in the `(app)` route group, which #44 gives its signed-in layout (the placeholder home page
+  joins it as #6's redirect to the Library); `(app)/error.tsx` is their error boundary, and each
+  page reads through `loggedRead`, so the log names a failed read's cause.
 - `components/`: the app's components. `components/ui/` holds shadcn's copied components:
   add one with `npx shadcn add <name>`, then format it. If it imports `cn` from the `cn`
   package, import it from `@/lib/utils` instead. That's finance-stack's helper on `clsx` and
@@ -21,14 +24,15 @@ Layout of `app/`, the only Node package (run npm commands there, or with `npm --
 - `lib/`: shared code. `lib/utils.ts` has `cn`, and `lib/db/` is the Drizzle client, as
   `synapse_app` on `DATABASE_URL`. Use its `db` rather than a new `Pool`: its pool has the
   `error` listener and the 5-second timeouts the health check relies on. `lib/db/errors.ts`
-  reads a failed query: `reason` for the log, and `isUniqueViolation`. `lib/nodes/` holds the
-  data functions, each taking a `DbHandle` (`db`, a transaction, or a test's client) first and
-  never opening a transaction, so its integration test can roll it back. `lib/graph/` is the
-  graph's vocabulary, defined once: the node types and their groups (`node-types.ts`), and the
-  edge types with the node types each joins (`edge-types.ts`), where `validateEdge` checks every
-  edge write except merge's (1.6). `lib/year.ts` is the one place a year is read or written as
-  text: `parseYear` and `formatYear`, with N BCE stored as -N. `lib/validations/` holds the zod
-  schemas that check what a form or a route sends, with an authored message on every rule.
+  reads a failed query: `reason` for the log, `isUniqueViolation`, and `loggedRead` for a page.
+  `lib/nodes/` holds the data functions, each taking a `DbHandle` (`db`, a transaction, or a
+  test's client) first and never opening a transaction, so its integration test can roll it
+  back. `lib/graph/` is the graph's vocabulary, defined once: the node types and their groups
+  (`node-types.ts`), and the edge types with the node types each joins (`edge-types.ts`), where
+  `validateEdge` checks every edge write except merge's (1.6). `lib/year.ts` is the one place a
+  year is read or written as text: `parseYear` and `formatYear`, with N BCE stored as -N.
+  `lib/validations/` holds the zod schemas that check what a form or a route sends, with an
+  authored message on every rule.
 - `drizzle/`: `schema.ts`, and the migrations `npm run db:generate` writes from it into
   `drizzle/migrations/`. Migrations are forward-only. What drizzle-kit can't model, such as an
   extension or a trigger, goes in a custom migration (`npm run db:generate -- --custom
@@ -44,6 +48,9 @@ Layout of `app/`, the only Node package (run npm commands there, or with `npm --
   `synapse_app`, with `appRole`) and rolls it back. `e2e/`: Playwright, against the production
   build on `E2E_PORT` (default 3102). It needs Postgres up and migrated, since its readiness check
   is `/api/health`, and `playwright.config.ts` refuses any database but `synapse_test` as it loads.
+  `synapse_test` holds dev rows too, so a spec file takes a `newRun()` from `e2e/support/nodes.ts`,
+  ends every title it creates with ` <RUN>`, asserts only on those, and calls `deleteRun` in
+  `afterAll`.
 
 Outside `app/`, `scripts/check-docs.mjs` is the docs check (links, repo paths, sentence-case
 headings, American spelling), on `scripts/docs-lint.mjs`: a copy of dev_process's
