@@ -24,14 +24,15 @@ Layout of `app/`, the only Node package (run npm commands there, or with `npm --
 - `lib/`: shared code. `lib/utils.ts` has `cn`, and `lib/db/` is the Drizzle client, as
   `synapse_app` on `DATABASE_URL`. Use its `db` rather than a new `Pool`: its pool has the
   `error` listener and the 5-second timeouts the health check relies on. `lib/db/errors.ts`
-  reads a failed query: `reason` for the log, `isUniqueViolation`, and `loggedRead` for a page. `lib/nodes/` holds the
-  data functions, each taking a `DbHandle` (`db`, a transaction, or a test's client) first and
-  never opening a transaction, so its integration test can roll it back. `lib/graph/` is the
-  graph's vocabulary, defined once: the node types and their groups (`node-types.ts`), and the
-  edge types with the node types each joins (`edge-types.ts`), where `validateEdge` checks every
-  edge write except merge's (1.6). `lib/year.ts` is the one place a year is read or written as
-  text: `parseYear` and `formatYear`, with N BCE stored as -N. `lib/validations/` holds the zod
-  schemas that check what a form or a route sends, with an authored message on every rule.
+  reads a failed query: `reason` for the log, `isUniqueViolation`, and `loggedRead` for a page.
+  `lib/nodes/` holds the data functions, each taking a `DbHandle` (`db`, a transaction, or a
+  test's client) first and never opening a transaction, so its integration test can roll it
+  back. `lib/graph/` is the graph's vocabulary, defined once: the node types and their groups
+  (`node-types.ts`), and the edge types with the node types each joins (`edge-types.ts`), where
+  `validateEdge` checks every edge write except merge's (1.6). `lib/year.ts` is the one place a
+  year is read or written as text: `parseYear` and `formatYear`, with N BCE stored as -N.
+  `lib/validations/` holds the zod schemas that check what a form or a route sends, with an
+  authored message on every rule.
 - `drizzle/`: `schema.ts`, and the migrations `npm run db:generate` writes from it into
   `drizzle/migrations/`. Migrations are forward-only. What drizzle-kit can't model, such as an
   extension or a trigger, goes in a custom migration (`npm run db:generate -- --custom
