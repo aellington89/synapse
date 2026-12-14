@@ -1,3 +1,4 @@
+import { unstable_rethrow } from "next/navigation";
 import { DatabaseError } from "pg";
 
 // What a failed query says. Drizzle rejects with its own "Failed query: …" error, which holds
@@ -30,12 +31,14 @@ export function isUniqueViolation(error: unknown, constraint: string): boolean {
 /**
  * Runs a page's read, and on a failure logs `"<page>: <reason>"` and rethrows, so the error
  * boundary shows. The boundary is a client component and gets only a digest in production, so
- * this line is where the owner finds pg's own error.
+ * this line is where the owner finds pg's own error. Next's own throws, such as `notFound()` or
+ * `redirect()` inside the read, pass through unlogged (`unstable_rethrow`).
  */
 export async function loggedRead<T>(page: string, read: () => Promise<T>): Promise<T> {
   try {
     return await read();
   } catch (error) {
+    unstable_rethrow(error);
     console.error(`${page}: ${reason(error)}`);
     throw error;
   }

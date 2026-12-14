@@ -3,6 +3,7 @@
 // line for a failed read (`loggedRead`, AC9). Drizzle wraps pg's error as "Failed query: …" with
 // it in `cause`, so each case covers both shapes.
 
+import { notFound } from "next/navigation";
 import { DatabaseError } from "pg";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
@@ -83,5 +84,15 @@ describe("loggedRead", () => {
       }),
     ).rejects.toBe(error);
     expect(log).toHaveBeenCalledExactlyOnceWith("Node page: connect ECONNREFUSED 127.0.0.1:5434");
+  });
+
+  it("passes Next's own throws through without logging them", async () => {
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+
+    await expect(loggedRead("Node page", async () => notFound())).rejects.toHaveProperty(
+      "digest",
+      expect.stringMatching(/^NEXT_HTTP_ERROR_FALLBACK;404/),
+    );
+    expect(log).not.toHaveBeenCalled();
   });
 });
