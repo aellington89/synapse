@@ -12,3 +12,6 @@ next-env.d.ts
 coverage/
 playwright-report/
 test-results/
+
+# Written by `next dev` and `next build` (Next's experimental.agentUpgrade), not by us.
+app/AGENTS.md
