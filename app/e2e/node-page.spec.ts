@@ -9,20 +9,20 @@ test.afterAll(async () => {
 });
 
 test("a node's page shows its type, title, and year", async ({ page }) => {
-  const title = `Film ${RUN}`;
+  const title = `Stalker ${RUN}`;
   const id = await insertNode("film", title, 1999);
 
   await page.goto(`/nodes/${id}`);
 
   const main = page.getByRole("main");
   await expect(main.getByRole("heading", { level: 1 })).toHaveText(title);
-  await expect(main).toContainText("Film");
+  await expect(main.getByText("Film", { exact: true })).toBeVisible();
   await expect(main).toContainText("1999");
   await expect(page).toHaveTitle(`${title} · Synapse`);
 });
 
 test("a BCE year shows as 800 BCE, not as a negative number (AC5)", async ({ page }) => {
-  const id = await insertNode("book", `Book ${RUN}`, -800);
+  const id = await insertNode("book", `The Iliad ${RUN}`, -800);
 
   await page.goto(`/nodes/${id}`);
 

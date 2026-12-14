@@ -16,7 +16,10 @@ export function newRun(): string {
   return randomBytes(4).toString("hex");
 }
 
-/** Inserts a node for a test's setup, and gives its id. `year` is stored, N BCE as -N. */
+/**
+ * Inserts a node for a test's setup, and gives its id. The title is trimmed with JS `trim()`, as
+ * every writer's is (`app/lib/nodes/nodes.ts`). `year` is stored, N BCE as -N.
+ */
 export async function insertNode(
   type: NodeType,
   title: string,
@@ -25,7 +28,7 @@ export async function insertNode(
   return withClient(asApp(), async (client) => {
     const { rows } = await client.query<{ id: string }>(
       "INSERT INTO nodes (type, title, year) VALUES ($1, $2, $3) RETURNING id",
-      [type, title, year],
+      [type, title.trim(), year],
     );
     return rows[0].id;
   });
