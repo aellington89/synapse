@@ -9,8 +9,8 @@ export const MAX_YEAR = 2100;
 
 export type YearResult = { year: number | null } | { error: string };
 
-// A number, then an optional era. `\d` is ASCII-only without the `u` flag, so a decimal point, a
-// sign, or a non-ASCII digit never matches. An era before the number ("AD 300") isn't accepted.
+// A number, then an optional era. `\d` is ASCII-only, so a decimal point, a sign, or a non-ASCII
+// digit never matches. An era before the number ("AD 300") isn't accepted.
 const YEAR_PATTERN = /^(\d+)(?:\s*(BCE|BC|CE|AD))?$/i;
 
 /**

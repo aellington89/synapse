@@ -4,7 +4,7 @@
 import { describe, expect, it } from "vitest";
 
 import { BY_HAND_TYPES, ENTITY_TYPES, NODE_TYPES, TITLE_TYPES } from "@/lib/graph/node-types";
-import { hasYear, MAX_TITLE_LENGTH, nodeInputSchema, parseNodeId } from "@/lib/validations/node";
+import { MAX_TITLE_LENGTH, nodeInputSchema, parseNodeId } from "@/lib/validations/node";
 
 // Each issue's message by field, as the form shows them.
 function errorsOf(input: unknown): Record<string, string[]> {
@@ -93,6 +93,24 @@ describe("nodeInputSchema", () => {
         title: ["Name must be 500 characters or fewer"],
       });
     });
+
+    // A tampered post: the form always sends the field as text.
+    it.each([[undefined], [null], [7]])("says Name for a person whose name is %j", (title) => {
+      expect(errorsOf({ type: "person", title, year: "" })).toEqual({
+        title: ["Name is required"],
+      });
+    });
+
+    // .length would count each emoji twice, refusing 250 of them.
+    it("counts characters, not UTF-16 code units", () => {
+      const clapper = "\u{1F3AC}";
+      expect(parse({ type: "film", title: clapper.repeat(MAX_TITLE_LENGTH), year: "" }).title).toBe(
+        clapper.repeat(MAX_TITLE_LENGTH),
+      );
+      expect(
+        errorsOf({ type: "film", title: clapper.repeat(MAX_TITLE_LENGTH + 1), year: "" }),
+      ).toEqual({ title: ["Title must be 500 characters or fewer"] });
+    });
   });
 
   describe("year", () => {
@@ -111,13 +129,11 @@ describe("nodeInputSchema", () => {
       expect(parse({ type: "book", title: "The Iliad", year }).year).toBeNull();
     });
 
-    it.each([
-      ["-300", "Write a BCE year as 300 BCE"],
-      ["0", "There's no year 0"],
-      ["2101", "Year must be between 3000 BCE and 2100"],
-      ["10.4", "Year must be a whole number, like 1999 or 300 BCE"],
-    ])("refuses %j with its own message", (year, message) => {
-      expect(errorsOf({ type: "book", title: "The Iliad", year })).toEqual({ year: [message] });
+    // year.test.ts owns parseYear's messages; this checks one reaches the Year field.
+    it("refuses a year parseYear refuses, with its message", () => {
+      expect(errorsOf({ type: "book", title: "The Iliad", year: "0" })).toEqual({
+        year: ["There's no year 0"],
+      });
     });
 
     it("refuses a year that isn't text", () => {
@@ -154,12 +170,6 @@ describe("nodeInputSchema", () => {
       title: "Alien",
       year: 1979,
     });
-  });
-});
-
-describe("hasYear", () => {
-  it.each(NODE_TYPES)("is %s a title?", (type) => {
-    expect(hasYear(type)).toBe((TITLE_TYPES as readonly string[]).includes(type));
   });
 });
 

@@ -4,18 +4,14 @@
 
 import { z } from "zod";
 
-import { BY_HAND_TYPES, TITLE_TYPES, type NodeType } from "@/lib/graph/node-types";
+import { BY_HAND_TYPES, hasYear } from "@/lib/graph/node-types";
 import { parseYear } from "@/lib/year";
 
-/** The longest title or name `nodes.title` takes here. */
+/**
+ * The longest title or name a form accepts, in characters (code points), so an emoji counts once.
+ * `nodes.title` itself has no limit.
+ */
 export const MAX_TITLE_LENGTH = 500;
-
-const TITLE_TYPE_SET: ReadonlySet<NodeType> = new Set(TITLE_TYPES);
-
-/** Whether a type is a title, which has a Year, rather than an entity or a universe. */
-export function hasYear(type: NodeType): boolean {
-  return TITLE_TYPE_SET.has(type);
-}
 
 /**
  * `{ type, title, year }` as a form posts them, all strings. The title or name is trimmed with JS
@@ -29,7 +25,9 @@ export function hasYear(type: NodeType): boolean {
 export const nodeInputSchema = z
   .object({
     type: z.enum(BY_HAND_TYPES, { error: "Choose a type" }),
-    title: z.string({ error: "Title is required" }).transform((value) => value.trim()),
+    // Missing, or not text (only a tampered post), is blank, so the check below reports it
+    // under the type's label.
+    title: z.unknown().transform((value) => (typeof value === "string" ? value.trim() : "")),
     // A field that isn't on the form (an entity's Year) posts nothing.
     year: z
       .string({ error: "Year must be a whole number, like 1999 or 300 BCE" })
@@ -44,7 +42,7 @@ export const nodeInputSchema = z
 
     if (input.title === "") {
       fail("title", `${label} is required`);
-    } else if (input.title.length > MAX_TITLE_LENGTH) {
+    } else if ([...input.title].length > MAX_TITLE_LENGTH) {
       fail("title", `${label} must be ${MAX_TITLE_LENGTH} characters or fewer`);
     }
 

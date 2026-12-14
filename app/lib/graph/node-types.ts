@@ -45,6 +45,13 @@ export const ENTITY_TYPES = [
   "label",
 ] as const satisfies readonly NodeType[];
 
+const TITLE_TYPE_SET: ReadonlySet<NodeType> = new Set(TITLE_TYPES);
+
+/** Whether a type is a title, which has a Year, rather than an entity or a universe. */
+export function hasYear(type: NodeType): boolean {
+  return TITLE_TYPE_SET.has(type);
+}
+
 /** What a title is tagged with. */
 export const TAG_TYPES = ["theme", "trope", "tone"] as const satisfies readonly NodeType[];
 

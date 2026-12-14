@@ -7,6 +7,7 @@ import {
   BY_HAND_TYPES,
   ENTITY_TYPES,
   GENRE_TYPES,
+  hasYear,
   NODE_TYPE_LABELS,
   NODE_TYPES,
   TAG_TYPES,
@@ -91,5 +92,11 @@ describe("NODE_TYPE_LABELS", () => {
     ["subgenre", "Sub-genre"],
   ] as const)("calls %s %s", (type, label) => {
     expect(NODE_TYPE_LABELS[type]).toBe(label);
+  });
+});
+
+describe("hasYear", () => {
+  it.each(NODE_TYPES)("is %s a title?", (type) => {
+    expect(hasYear(type)).toBe((TITLE_TYPES as readonly string[]).includes(type));
   });
 });
