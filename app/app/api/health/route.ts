@@ -1,6 +1,7 @@
 import { sql } from "drizzle-orm";
 
 import { db } from "@/lib/db";
+import { reason } from "@/lib/db/errors";
 
 // Public liveness check: one query, cheap enough for the synapse-app healthcheck to poll every 10
 // seconds, and Playwright's readiness wait. It says only whether the database answers
@@ -17,13 +18,4 @@ export async function GET() {
   }
 
   return Response.json({ status: "ok", db: "connected" });
-}
-
-// pg's own error, without Drizzle's "Failed query" wrapper, which holds it in `cause`. A host
-// with more than one address, like `localhost` (::1 and 127.0.0.1), fails with an AggregateError
-// whose own message is empty, so that gives each address's error.
-function reason(error: unknown): string {
-  const cause = error instanceof Error && error.cause instanceof Error ? error.cause : error;
-  if (cause instanceof AggregateError) return cause.errors.map(reason).join("; ");
-  return cause instanceof Error ? cause.message : String(cause);
 }

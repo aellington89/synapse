@@ -20,7 +20,10 @@ Layout of `app/`, the only Node package (run npm commands there, or with `npm --
   `tailwind-merge`, the packages #4's spec lists, so components carry over (ADR 0003).
 - `lib/`: shared code. `lib/utils.ts` has `cn`, and `lib/db/` is the Drizzle client, as
   `synapse_app` on `DATABASE_URL`. Use its `db` rather than a new `Pool`: its pool has the
-  `error` listener and the 5-second timeouts the health check relies on. `lib/graph/` is the
+  `error` listener and the 5-second timeouts the health check relies on. `lib/db/errors.ts`
+  reads a failed query: `reason` for the log, and `isUniqueViolation`. `lib/nodes/` holds the
+  data functions, each taking a `DbHandle` (`db`, a transaction, or a test's client) first and
+  never opening a transaction, so its integration test can roll it back. `lib/graph/` is the
   graph's vocabulary, defined once: the node types and their groups (`node-types.ts`), and the
   edge types with the node types each joins (`edge-types.ts`), where `validateEdge` checks every
   edge write except merge's (1.6). `lib/year.ts` is the one place a year is read or written as
@@ -68,7 +71,7 @@ Gotchas:
   neither it nor what it imports can use `import.meta` (`__dirname` works).
 - Drizzle wraps a driver error as "Failed query: …" with pg's error in `cause`, and a refused
   `localhost` (`::1` and `127.0.0.1`) is an `AggregateError` with an empty message. Log the
-  cause, as `reason` in `app/app/api/health/route.ts` does.
+  cause, with `reason` in `app/lib/db/errors.ts`.
 - The container names are fixed, so two Synapse stacks can't run at once. To check a fresh
   install, `docker compose down` here (it keeps the volume), then run `docker compose -p
   synapse-fresh up --build` in the clone, which gets its own empty volume. Remove it with

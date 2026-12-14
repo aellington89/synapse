@@ -1,4 +1,5 @@
-import { drizzle } from "drizzle-orm/node-postgres";
+import { drizzle, type NodePgQueryResultHKT } from "drizzle-orm/node-postgres";
+import type { PgDatabase } from "drizzle-orm/pg-core";
 import { Pool } from "pg";
 
 import * as schema from "@/drizzle/schema";
@@ -30,3 +31,11 @@ const pool = globalForDb.pool ?? createPool();
 globalForDb.pool = pool;
 
 export const db = drizzle(pool, { schema });
+
+/**
+ * What a data function queries through: `db`, a transaction's `tx`, or the integration tests'
+ * `drizzle(client, { schema })`. A data function takes one and never opens a transaction itself,
+ * since on a `pg` Client Drizzle's `transaction()` would commit the test's own
+ * (`drizzle-orm/node-postgres/session.js`). The action that needs one owns it.
+ */
+export type DbHandle = PgDatabase<NodePgQueryResultHKT, typeof schema>;

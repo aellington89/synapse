@@ -1,0 +1,28 @@
+import { DatabaseError } from "pg";
+
+// What a failed query says. Drizzle rejects with its own "Failed query: …" error, which holds
+// pg's in `cause`, so both helpers look there first.
+
+/** pg's error, from inside Drizzle's wrapper, or the error itself when it isn't wrapped. */
+function cause(error: unknown): unknown {
+  return error instanceof Error && error.cause instanceof Error ? error.cause : error;
+}
+
+/**
+ * pg's own message, for a log line. A host with more than one address, like `localhost` (::1 and
+ * 127.0.0.1), fails with an AggregateError whose own message is empty, so that gives each
+ * address's error. pg's messages carry no secrets.
+ */
+export function reason(error: unknown): string {
+  const inner = cause(error);
+  if (inner instanceof AggregateError) return inner.errors.map(reason).join("; ");
+  return inner instanceof Error ? inner.message : String(inner);
+}
+
+/** Whether a query failed on `constraint`, a unique index or key (SQLSTATE 23505). */
+export function isUniqueViolation(error: unknown, constraint: string): boolean {
+  const inner = cause(error);
+  return (
+    inner instanceof DatabaseError && inner.code === "23505" && inner.constraint === constraint
+  );
+}
