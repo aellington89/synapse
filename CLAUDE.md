@@ -14,8 +14,9 @@ standalone build, on `127.0.0.1:3002`). Sign-in arrives with #44.
 Layout of `app/`, the only Node package (run npm commands there, or with `npm --prefix app`):
 
 - `app/`: routes (App Router). `app/app/api/health/route.ts` is the public liveness check. Pages
-  go in the `(app)` route group, which #44 gives its signed-in layout; `(app)/error.tsx` is their
-  error boundary, and each page reads through `loggedRead`, so the log names a failed read's cause.
+  go in the `(app)` route group, which #44 gives its signed-in layout (the placeholder home page
+  joins it as #6's redirect to the Library); `(app)/error.tsx` is their error boundary, and each
+  page reads through `loggedRead`, so the log names a failed read's cause.
 - `components/`: the app's components. `components/ui/` holds shadcn's copied components:
   add one with `npx shadcn add <name>`, then format it. If it imports `cn` from the `cn`
   package, import it from `@/lib/utils` instead. That's finance-stack's helper on `clsx` and
