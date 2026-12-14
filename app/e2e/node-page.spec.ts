@@ -17,7 +17,7 @@ test("a node's page shows its type, title, and year", async ({ page }) => {
   const main = page.getByRole("main");
   await expect(main.getByRole("heading", { level: 1 })).toHaveText(title);
   await expect(main.getByText("Film", { exact: true })).toBeVisible();
-  await expect(main).toContainText("1999");
+  await expect(main.getByText("1999", { exact: true })).toBeVisible();
   await expect(page).toHaveTitle(`${title} · Synapse`);
 });
 
