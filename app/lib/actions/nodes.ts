@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import { type ActionState, buildFieldErrors } from "@/lib/actions/state";
 import { db } from "@/lib/db";
 import { isUniqueViolation, reason } from "@/lib/db/errors";
+import { NODE_TYPE_LABELS, type NodeType } from "@/lib/graph/node-types";
 import { createNode, findSameName } from "@/lib/nodes/nodes";
 import { nodeInputSchema } from "@/lib/validations/node";
 
@@ -32,7 +33,8 @@ export async function createNodeAction(
   try {
     ({ id } = await createNode(db, input));
   } catch (error) {
-    if (isUniqueViolation(error, "nodes_unique_name")) return duplicateUniverse(input.title);
+    if (isUniqueViolation(error, "nodes_unique_name"))
+      return duplicateName(input.type, input.title);
     return couldNotSave(error);
   }
 
@@ -41,21 +43,23 @@ export async function createNodeAction(
 }
 
 /**
- * The refusal of a universe whose name is taken, with the one already in Synapse for the form's
- * link. Looked up on `db`, not in a transaction, since the violation would have aborted it
- * (`app/lib/nodes/nodes.ts`). If it's gone by now, the message names what was typed, unlinked.
+ * The refusal of a name already taken in a type that keeps names unique (of the types the form
+ * offers, only universe), with the node already in Synapse for the form's link. Looked up on
+ * `db`, not in a transaction, since the violation would have aborted it (`app/lib/nodes/nodes.ts`).
+ * If it's gone by now, the message names what was typed, unlinked.
  */
-async function duplicateUniverse(title: string): Promise<ActionState> {
+async function duplicateName(type: NodeType, title: string): Promise<ActionState> {
   let existing: { id: string; title: string } | undefined;
   try {
-    [existing] = await findSameName(db, "universe", title);
+    [existing] = await findSameName(db, type, title);
   } catch (error) {
     return couldNotSave(error);
   }
+  const label = NODE_TYPE_LABELS[type].toLowerCase();
   return {
     success: false,
     errors: {},
-    message: `A universe called "${existing?.title ?? title}" is already in Synapse`,
+    message: `A ${label} called "${existing?.title ?? title}" is already in Synapse`,
     ...(existing && { existing: { id: existing.id, title: existing.title } }),
   };
 }

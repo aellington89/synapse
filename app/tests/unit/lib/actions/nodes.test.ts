@@ -49,7 +49,8 @@ beforeEach(() => {
 });
 
 afterEach(() => {
-  vi.clearAllMocks();
+  // Each case sets its own: reset drops the last one's, and puts back `redirect`'s throw.
+  vi.resetAllMocks();
   vi.restoreAllMocks();
 });
 
@@ -79,7 +80,7 @@ describe("createNodeAction", () => {
     vi.mocked(createNode).mockResolvedValue({ id: ID });
 
     await expect(
-      createNodeAction(prev, form({ type: "book", title: "  The Iliad ", year: "800 BCE" })),
+      createNodeAction(prev, form({ type: "book", title: "  The Iliad\u00A0", year: "800 BCE" })),
     ).rejects.toBe(redirected);
 
     expect(createNode).toHaveBeenCalledExactlyOnceWith(db, {
