@@ -32,7 +32,10 @@ Layout of `app/`, the only Node package (run npm commands there, or with `npm --
   `validateEdge` checks every edge write except merge's (1.6). `lib/year.ts` is the one place a
   year is read or written as text: `parseYear` and `formatYear`, with N BCE stored as -N.
   `lib/validations/` holds the zod schemas that check what a form or a route sends, with an
-  authored message on every rule.
+  authored message on every rule. `lib/actions/` holds the server actions: each checks its input
+  with `lib/validations/` before any query, answers a failure with an `ActionState`
+  (`state.ts`), logs a database error's `reason`, and redirects after its `try`, since
+  `redirect` throws.
 - `drizzle/`: `schema.ts`, and the migrations `npm run db:generate` writes from it into
   `drizzle/migrations/`. Migrations are forward-only. What drizzle-kit can't model, such as an
   extension or a trigger, goes in a custom migration (`npm run db:generate -- --custom
