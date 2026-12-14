@@ -86,8 +86,4 @@ describe("formatYear", () => {
       expect(parseYear(formatYear(year))).toEqual({ year });
     }
   });
-
-  it.each([-3000, -1, 1, 2100])("round-trips %i", (year) => {
-    expect(parseYear(formatYear(year))).toEqual({ year });
-  });
 });
