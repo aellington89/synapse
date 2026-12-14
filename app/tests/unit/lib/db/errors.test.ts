@@ -1,11 +1,12 @@
-// What the data layer reads from a failed query: pg's own message for the log (`reason`), and
-// whether it was a unique violation on a given constraint (`isUniqueViolation`, AC2). Drizzle
-// wraps pg's error as "Failed query: …" with it in `cause`, so each case covers both shapes.
+// What the data layer reads from a failed query: pg's own message for the log (`reason`), whether
+// it was a unique violation on a given constraint (`isUniqueViolation`, AC2), and a page's log
+// line for a failed read (`loggedRead`, AC9). Drizzle wraps pg's error as "Failed query: …" with
+// it in `cause`, so each case covers both shapes.
 
 import { DatabaseError } from "pg";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { isUniqueViolation, reason } from "@/lib/db/errors";
+import { isUniqueViolation, loggedRead, reason } from "@/lib/db/errors";
 
 /** pg's error for a failed statement, with its SQLSTATE and constraint. */
 function pgError(code: string, constraint?: string) {
@@ -57,5 +58,30 @@ describe("isUniqueViolation", () => {
     ["undefined", undefined],
   ])("refuses %s", (_, error) => {
     expect(isUniqueViolation(error, "nodes_unique_name")).toBe(false);
+  });
+});
+
+describe("loggedRead", () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it("gives what the read gives, and logs nothing", async () => {
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+
+    await expect(loggedRead("Node page", async () => "row")).resolves.toBe("row");
+    expect(log).not.toHaveBeenCalled();
+  });
+
+  it("logs the page and pg's own message, then rethrows the same error (AC9)", async () => {
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    const error = wrapped(new Error("connect ECONNREFUSED 127.0.0.1:5434"));
+
+    await expect(
+      loggedRead("Node page", async () => {
+        throw error;
+      }),
+    ).rejects.toBe(error);
+    expect(log).toHaveBeenCalledExactlyOnceWith("Node page: connect ECONNREFUSED 127.0.0.1:5434");
   });
 });
