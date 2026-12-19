@@ -80,10 +80,15 @@ export function NodeForm({ action }: { action: FormAction }) {
   const [type, setType] = useState<ByHandType>("film");
   const [title, setTitle] = useState("");
   const [year, setYear] = useState("");
-  // The answer whose field messages a change of type has hidden. They were about the fields as
-  // they were then, and a field the type brings back is empty, so they wait for the next answer.
-  const [hiddenErrorsOf, setHiddenErrorsOf] = useState<ActionState | null>(null);
-  const errors = state === hiddenErrorsOf ? {} : state.errors;
+  // The fields whose messages in `answer` a change of type has made stale, hidden until the next
+  // answer. Without this, Year's message came back with the field, on a blank year.
+  const [stale, setStale] = useState({ answer: INITIAL_STATE, fields: [] as string[] });
+  const errors =
+    state === stale.answer
+      ? Object.fromEntries(
+          Object.entries(state.errors).filter(([field]) => !stale.fields.includes(field)),
+        )
+      : state.errors;
   const formRef = useRef<HTMLFormElement>(null);
   const id = useId();
   const ids = {
@@ -108,7 +113,13 @@ export function NodeForm({ action }: { action: FormAction }) {
   function changeType(next: ByHandType) {
     setType(next);
     if (!hasYear(next)) setYear("");
-    setHiddenErrorsOf(state);
+    // Type's message was about the type replaced, and Year's about a year now cleared. Title keeps
+    // its input, so it keeps its message.
+    const nowStale = hasYear(next) ? ["type"] : ["type", "year"];
+    setStale((prev) => ({
+      answer: state,
+      fields: [...new Set([...(prev.answer === state ? prev.fields : []), ...nowStale])],
+    }));
   }
 
   return (

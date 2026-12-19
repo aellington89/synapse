@@ -177,8 +177,8 @@ describe("NodeForm", () => {
     expect(container.querySelector('input[name="type"]')).toHaveValue("book");
   });
 
-  it("hides each field's message once the type changes, until the next answer (AC4)", async () => {
-    const { user, action } = renderForm(
+  it("keeps a field's message while its input stays, and drops Year's once it's cleared (AC4)", async () => {
+    const { user } = renderForm(
       answering(
         failed({
           errors: {
@@ -192,23 +192,28 @@ describe("NodeForm", () => {
     await user.click(screen.getByRole("button", { name: "Add" }));
     await waitFor(() => expect(screen.getByLabelText("Year")).toBeInvalid());
 
+    // A book keeps the blank title and 10.4, so both are still wrong.
+    await chooseType(user, "Book");
+
+    expect(screen.getByLabelText("Title")).toBeInvalid();
+    expect(screen.getByLabelText("Year")).toBeInvalid();
+
+    // A person clears Year, which comes back empty, and valid, so its message about 10.4 mustn't
+    // come back with it.
     await chooseType(user, "Person");
-
-    expect(screen.getByLabelText("Name")).toBeValid();
-    expect(screen.queryByText("Title is required")).not.toBeInTheDocument();
-
-    // Year comes back empty, which is valid, so its message about 10.4 mustn't come back too.
     await chooseType(user, "Film");
 
-    expect(screen.getByLabelText("Title")).toBeValid();
+    expect(screen.getByLabelText("Title")).toBeInvalid();
     const year = screen.getByLabelText("Year");
+    expect(year).toHaveValue("");
     expect(year).toBeValid();
     expect(year).toHaveAccessibleDescription("For example, 1999 or 300 BCE");
 
+    // The next answer shows its own.
+    await user.type(year, "10.4");
     await user.click(screen.getByRole("button", { name: "Add" }));
 
-    await waitFor(() => expect(action).toHaveBeenCalledTimes(2));
-    await waitFor(() => expect(screen.getByLabelText("Title")).toBeInvalid());
+    await waitFor(() => expect(screen.getByLabelText("Year")).toBeInvalid());
   });
 
   it("refuses a universe already in Synapse with a link to it (AC2)", async () => {
