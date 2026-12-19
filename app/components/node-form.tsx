@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { unstable_isUnrecognizedActionError, unstable_rethrow } from "next/navigation";
-import { Fragment, useActionState, useEffect, useId, useRef, useState } from "react";
+import { Fragment, useActionState, useEffect, useId, useMemo, useRef, useState } from "react";
 import { useFormStatus } from "react-dom";
 
 import { Button } from "@/components/ui/button";
@@ -75,7 +75,8 @@ function answeringFailures(action: FormAction): FormAction {
  * title: changing to an entity or a universe clears it, and the form then posts no year.
  */
 export function NodeForm({ action }: { action: FormAction }) {
-  const [state, formAction] = useActionState(answeringFailures(action), INITIAL_STATE);
+  const guarded = useMemo(() => answeringFailures(action), [action]);
+  const [state, formAction] = useActionState(guarded, INITIAL_STATE);
   const [type, setType] = useState<ByHandType>("film");
   const [title, setTitle] = useState("");
   const [year, setYear] = useState("");
