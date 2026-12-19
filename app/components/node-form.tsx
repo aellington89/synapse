@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { unstable_rethrow } from "next/navigation";
-import { Fragment, useActionState, useId, useState } from "react";
+import { Fragment, useActionState, useEffect, useId, useRef, useState } from "react";
 import { useFormStatus } from "react-dom";
 
 import { Button } from "@/components/ui/button";
@@ -72,6 +72,7 @@ export function NodeForm({ action }: { action: FormAction }) {
   const [type, setType] = useState<ByHandType>("film");
   const [title, setTitle] = useState("");
   const [year, setYear] = useState("");
+  const formRef = useRef<HTMLFormElement>(null);
   const id = useId();
   const ids = {
     type: `${id}-type`,
@@ -80,13 +81,25 @@ export function NodeForm({ action }: { action: FormAction }) {
     yearHint: `${id}-year-hint`,
   };
 
+  // When an answer arrives, focus its first field to fix, whose description reads out the
+  // message, or else Add. Without this, focus is lost: disabling the focused Add while it saves
+  // sends focus to <body>, and the field messages aren't in a live region.
+  useEffect(() => {
+    if (state === INITIAL_STATE) return;
+    const form = formRef.current;
+    (
+      form?.querySelector<HTMLElement>('[aria-invalid="true"]') ??
+      form?.querySelector<HTMLElement>('button[type="submit"]')
+    )?.focus();
+  }, [state]);
+
   function changeType(next: ByHandType) {
     setType(next);
     if (!hasYear(next)) setYear("");
   }
 
   return (
-    <form action={formAction} className="flex flex-col gap-5">
+    <form ref={formRef} action={formAction} className="flex flex-col gap-5">
       <div className="flex flex-col gap-2">
         <Label htmlFor={ids.type}>Type</Label>
         <input type="hidden" name="type" value={type} />

@@ -67,6 +67,8 @@ test("refuses a universe already in Synapse, ignoring case, with a link to it (A
   // Within main: Next's route announcer is an alert too.
   const alert = page.getByRole("main").getByRole("alert");
   await expect(alert).toContainText(`A universe called "${name}" is already in Synapse`);
+  // Not lost to <body>, where Chromium sends it when the focused Add is disabled.
+  await expect(page.getByRole("button", { name: "Add", exact: true })).toBeFocused();
   await alert.getByRole("link", { name: "Open it" }).click();
   await expect(page).toHaveURL(existing);
   expect(await countTitle(`arda ${RUN}`)).toBe(0);
@@ -128,6 +130,8 @@ test("a failed save says why and keeps the input (AC4)", async ({ page }) => {
     main.getByText("Year must be a whole number, like 1999 or 300 BCE", { exact: true }),
   ).toBeVisible();
   await expect(page.getByLabel("Year", { exact: true })).toHaveValue("10.4");
+  // On the first field to fix, which reads out its message, not lost to <body>.
+  await expect(page.getByLabel("Title", { exact: true })).toBeFocused();
   // Contains, since the trigger's text also holds Base UI's ▼, which shadcn's chevron hides.
   await expect(page.getByLabel("Type", { exact: true })).toContainText("Book");
 

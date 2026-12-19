@@ -161,6 +161,8 @@ describe("NodeForm", () => {
     await waitFor(() => expect(title).toHaveAccessibleDescription("Title is required"));
     expect(title).toBeInvalid();
     expect(title).toHaveValue("  ");
+    // Focus moves to the first invalid field, so a screen reader reads its message.
+    expect(title).toHaveFocus();
     const year = screen.getByLabelText("Year");
     expect(year).toHaveAccessibleDescription(
       "For example, 1999 or 300 BCE Year must be a whole number, like 1999 or 300 BCE",
@@ -206,6 +208,8 @@ describe("NodeForm", () => {
     expect(within(alert).queryByRole("link")).not.toBeInTheDocument();
     expect(screen.getByLabelText("Title")).toHaveValue("Stalker");
     expect(screen.getByLabelText("Year")).toHaveValue("1979");
+    // With no field to fix, focus goes back to Add, enabled again by then.
+    expect(screen.getByRole("button", { name: "Add" })).toHaveFocus();
   });
 
   it("says a save failed, and keeps the input, when the action can't answer (AC4)", async () => {
