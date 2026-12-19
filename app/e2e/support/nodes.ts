@@ -34,6 +34,17 @@ export async function insertNode(
   });
 }
 
+/** How many nodes have exactly this title, so a spec can count what a form saved. */
+export async function countTitle(title: string): Promise<number> {
+  return withClient(asApp(), async (client) => {
+    const { rows } = await client.query<{ count: number }>(
+      "SELECT count(*)::int AS count FROM nodes WHERE title = $1",
+      [title],
+    );
+    return rows[0].count;
+  });
+}
+
 /** Deletes the nodes whose title ends in " <run>". A run id is hex, so it has no LIKE wildcards. */
 export async function deleteRun(run: string): Promise<void> {
   await withClient(asApp(), (client) =>
