@@ -72,6 +72,10 @@ export function NodeForm({ action }: { action: FormAction }) {
   const [type, setType] = useState<ByHandType>("film");
   const [title, setTitle] = useState("");
   const [year, setYear] = useState("");
+  // The answer whose field messages a change of type has hidden. They were about the fields as
+  // they were then, and a field the type brings back is empty, so they wait for the next answer.
+  const [hiddenErrorsOf, setHiddenErrorsOf] = useState<ActionState | null>(null);
+  const errors = state === hiddenErrorsOf ? {} : state.errors;
   const formRef = useRef<HTMLFormElement>(null);
   const id = useId();
   const ids = {
@@ -96,6 +100,7 @@ export function NodeForm({ action }: { action: FormAction }) {
   function changeType(next: ByHandType) {
     setType(next);
     if (!hasYear(next)) setYear("");
+    setHiddenErrorsOf(state);
   }
 
   return (
@@ -108,11 +113,7 @@ export function NodeForm({ action }: { action: FormAction }) {
           onValueChange={(next) => next && changeType(next)}
           items={NODE_TYPE_LABELS}
         >
-          <SelectTrigger
-            id={ids.type}
-            className="w-full"
-            {...fieldAria(ids.type, state.errors.type)}
-          >
+          <SelectTrigger id={ids.type} className="w-full" {...fieldAria(ids.type, errors.type)}>
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
@@ -131,7 +132,7 @@ export function NodeForm({ action }: { action: FormAction }) {
             ))}
           </SelectContent>
         </Select>
-        <FieldError id={ids.type} messages={state.errors.type} />
+        <FieldError id={ids.type} messages={errors.type} />
       </div>
 
       <div className="flex flex-col gap-2">
@@ -142,9 +143,9 @@ export function NodeForm({ action }: { action: FormAction }) {
           value={title}
           onChange={(event) => setTitle(event.target.value)}
           autoComplete="off"
-          {...fieldAria(ids.title, state.errors.title)}
+          {...fieldAria(ids.title, errors.title)}
         />
-        <FieldError id={ids.title} messages={state.errors.title} />
+        <FieldError id={ids.title} messages={errors.title} />
       </div>
 
       {hasYear(type) && (
@@ -159,12 +160,12 @@ export function NodeForm({ action }: { action: FormAction }) {
             value={year}
             onChange={(event) => setYear(event.target.value)}
             autoComplete="off"
-            {...fieldAria(ids.year, state.errors.year, ids.yearHint)}
+            {...fieldAria(ids.year, errors.year, ids.yearHint)}
           />
           <p id={ids.yearHint} className="text-sm text-muted-foreground">
             For example, 1999 or 300 BCE
           </p>
-          <FieldError id={ids.year} messages={state.errors.year} />
+          <FieldError id={ids.year} messages={errors.year} />
         </div>
       )}
 

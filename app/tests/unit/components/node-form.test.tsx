@@ -19,9 +19,12 @@ function failed(state: Partial<ActionState> = {}): ActionState {
   return { success: false, errors: {}, message: "", ...state };
 }
 
-/** A fake action that answers `state` at once. */
+/**
+ * A fake action that answers `state` at once, as a new object each time, as the real action's
+ * answers are, since they cross the wire.
+ */
 function answering(state: ActionState = failed()) {
-  return vi.fn<Action>(async () => state);
+  return vi.fn<Action>(async () => ({ ...state }));
 }
 
 function renderForm(action = answering()) {
@@ -171,6 +174,40 @@ describe("NodeForm", () => {
     expect(year).toHaveValue("10.4");
     expect(screen.getByLabelText("Type")).toHaveTextContent("Book");
     expect(container.querySelector('input[name="type"]')).toHaveValue("book");
+  });
+
+  it("hides each field's message once the type changes, until the next answer (AC4)", async () => {
+    const { user, action } = renderForm(
+      answering(
+        failed({
+          errors: {
+            title: ["Title is required"],
+            year: ["Year must be a whole number, like 1999 or 300 BCE"],
+          },
+        }),
+      ),
+    );
+    await user.type(screen.getByLabelText("Year"), "10.4");
+    await user.click(screen.getByRole("button", { name: "Add" }));
+    await waitFor(() => expect(screen.getByLabelText("Year")).toBeInvalid());
+
+    await chooseType(user, "Person");
+
+    expect(screen.getByLabelText("Name")).toBeValid();
+    expect(screen.queryByText("Title is required")).not.toBeInTheDocument();
+
+    // Year comes back empty, which is valid, so its message about 10.4 mustn't come back too.
+    await chooseType(user, "Film");
+
+    expect(screen.getByLabelText("Title")).toBeValid();
+    const year = screen.getByLabelText("Year");
+    expect(year).toBeValid();
+    expect(year).toHaveAccessibleDescription("For example, 1999 or 300 BCE");
+
+    await user.click(screen.getByRole("button", { name: "Add" }));
+
+    await waitFor(() => expect(action).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(screen.getByLabelText("Title")).toBeInvalid());
   });
 
   it("refuses a universe already in Synapse with a link to it (AC2)", async () => {
