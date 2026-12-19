@@ -66,7 +66,7 @@ test("refuses a universe already in Synapse, ignoring case, with a link to it (A
 
   // Within main: Next's route announcer is an alert too.
   const alert = page.getByRole("main").getByRole("alert");
-  await expect(alert).toHaveText(`A universe called "${name}" is already in Synapse Open it`);
+  await expect(alert).toContainText(`A universe called "${name}" is already in Synapse`);
   await alert.getByRole("link", { name: "Open it" }).click();
   await expect(page).toHaveURL(existing);
   expect(await countTitle(`arda ${RUN}`)).toBe(0);
@@ -85,17 +85,30 @@ test("adds a second film with a title already in Synapse (AC2)", async ({ page }
   expect(await countTitle(title)).toBe(2);
 });
 
-test("a double click on Add saves once (AC3)", async ({ page }) => {
+test("Add is disabled while it saves, and a double click saves once (AC3)", async ({ page }) => {
   const title = `Mirror ${RUN}`;
   let posts = 0;
   page.on("request", (request) => {
     if (request.method() === "POST") posts += 1;
+  });
+  // Holds the save until the button has been checked. Without that, the second click is no test
+  // of the button: React drops a submit queued behind one that redirects.
+  let release: () => void = () => {};
+  const held = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  await page.route("**/add", async (route) => {
+    if (route.request().method() === "POST") await held;
+    await route.continue();
   });
   await page.goto("/add");
   await page.getByLabel("Title", { exact: true }).fill(title);
 
   await page.getByRole("button", { name: "Add", exact: true }).dblclick();
 
+  await expect(page.getByRole("button", { name: "Adding…", exact: true })).toBeDisabled();
+  await page.getByLabel("Title", { exact: true }).press("Enter");
+  release();
   await expect(page).toHaveURL(NODE_PAGE);
   await expect(page.getByRole("main").getByRole("heading", { level: 1 })).toHaveText(title);
   expect(posts).toBe(1);
@@ -115,7 +128,8 @@ test("a failed save says why and keeps the input (AC4)", async ({ page }) => {
     main.getByText("Year must be a whole number, like 1999 or 300 BCE", { exact: true }),
   ).toBeVisible();
   await expect(page.getByLabel("Year", { exact: true })).toHaveValue("10.4");
-  await expect(page.getByLabel("Type", { exact: true })).toHaveText("Book");
+  // Contains, since the trigger's text also holds Base UI's ▼, which shadcn's chevron hides.
+  await expect(page.getByLabel("Type", { exact: true })).toContainText("Book");
 
   // The type kept is the one posted, not only the one shown.
   const title = `The Odyssey ${RUN}`;
