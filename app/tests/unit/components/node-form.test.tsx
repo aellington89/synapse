@@ -207,4 +207,24 @@ describe("NodeForm", () => {
     expect(screen.getByLabelText("Title")).toHaveValue("Stalker");
     expect(screen.getByLabelText("Year")).toHaveValue("1979");
   });
+
+  it("says a save failed, and keeps the input, when the action can't answer (AC4)", async () => {
+    // As the client's call rejects when the server is unreachable, or no longer knows the
+    // action after a rebuild. The redirect a save ends in is a rejection too: e2e/add.spec.ts
+    // shows that one still navigates.
+    const unreachable = new TypeError("Failed to fetch");
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    const { user } = renderForm(vi.fn<Action>(() => Promise.reject(unreachable)));
+    await user.type(screen.getByLabelText("Title"), "Stalker");
+    await user.type(screen.getByLabelText("Year"), "1979");
+
+    await user.click(screen.getByRole("button", { name: "Add" }));
+
+    const alert = await screen.findByRole("alert");
+    expect(alert).toHaveTextContent("Couldn't save. Try again.");
+    expect(screen.getByLabelText("Title")).toHaveValue("Stalker");
+    expect(screen.getByLabelText("Year")).toHaveValue("1979");
+    expect(log).toHaveBeenCalledWith("NodeForm: the save didn't answer", unreachable);
+    log.mockRestore();
+  });
 });

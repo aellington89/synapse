@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { unstable_rethrow } from "next/navigation";
 import { Fragment, useActionState, useId, useState } from "react";
 import { useFormStatus } from "react-dom";
 
@@ -37,6 +38,27 @@ const TYPE_GROUPS: { heading?: string; types: readonly ByHandType[] }[] = [
 
 const INITIAL_STATE: ActionState = { success: false, errors: {}, message: "" };
 
+type FormAction = (prev: ActionState, formData: FormData) => Promise<ActionState>;
+
+/**
+ * `action`, answering "Couldn't save" when it can't answer itself: the server is unreachable, or
+ * no longer knows the action after a rebuild. Without this, useActionState throws the rejection
+ * to (app)/error.tsx, which says the page couldn't load and drops what was typed. The redirect
+ * that ends a save reaches the client as a rejection too, so Next's own errors go on through.
+ * The cost: the form no longer posts before hydration, which its Type select needs anyway.
+ */
+function answeringFailures(action: FormAction): FormAction {
+  return async (prev, formData) => {
+    try {
+      return await action(prev, formData);
+    } catch (error) {
+      unstable_rethrow(error);
+      console.error("NodeForm: the save didn't answer", error);
+      return { success: false, errors: {}, message: "Couldn't save. Try again." };
+    }
+  };
+}
+
 /**
  * The Add form. It takes its action as a prop, so a test can pass a fake: the page passes
  * `createNodeAction`, which checks everything again and redirects to the new node's page.
@@ -45,12 +67,8 @@ const INITIAL_STATE: ActionState = { success: false, errors: {}, message: "" };
  * typed, and the hidden `type` input posts what the select shows. Year is only on the form for a
  * title: changing to an entity or a universe clears it, and the form then posts no year.
  */
-export function NodeForm({
-  action,
-}: {
-  action: (prev: ActionState, formData: FormData) => Promise<ActionState>;
-}) {
-  const [state, formAction] = useActionState(action, INITIAL_STATE);
+export function NodeForm({ action }: { action: FormAction }) {
+  const [state, formAction] = useActionState(answeringFailures(action), INITIAL_STATE);
   const [type, setType] = useState<ByHandType>("film");
   const [title, setTitle] = useState("");
   const [year, setYear] = useState("");
