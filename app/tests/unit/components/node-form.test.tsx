@@ -5,6 +5,7 @@
 
 import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent, { type UserEvent } from "@testing-library/user-event";
+import { UnrecognizedActionError } from "next/dist/client/components/unrecognized-action-error";
 import { describe, expect, it, vi } from "vitest";
 
 import { NodeForm } from "@/components/node-form";
@@ -266,6 +267,27 @@ describe("NodeForm", () => {
     expect(screen.getByLabelText("Title")).toHaveValue("Stalker");
     expect(screen.getByLabelText("Year")).toHaveValue("1979");
     expect(log).toHaveBeenCalledWith("NodeForm: the save didn't answer", unreachable);
+    log.mockRestore();
+  });
+
+  it("says to reload, and keeps the input, when the server no longer knows the action (AC4)", async () => {
+    // As the client's call rejects when the page is older than the running build: the action's
+    // id changed with the build, so trying again can't work until the page is reloaded.
+    const stale = new UnrecognizedActionError('Server Action "0" was not found on the server.');
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    const { user } = renderForm(vi.fn<Action>(() => Promise.reject(stale)));
+    await user.type(screen.getByLabelText("Title"), "Stalker");
+    await user.type(screen.getByLabelText("Year"), "1979");
+
+    await user.click(screen.getByRole("button", { name: "Add" }));
+
+    const alert = await screen.findByRole("alert");
+    expect(alert).toHaveTextContent(
+      "Synapse has been updated since this page opened. Reload the page, then add again.",
+    );
+    expect(screen.getByLabelText("Title")).toHaveValue("Stalker");
+    expect(screen.getByLabelText("Year")).toHaveValue("1979");
+    expect(log).toHaveBeenCalledWith("NodeForm: the save didn't answer", stale);
     log.mockRestore();
   });
 });

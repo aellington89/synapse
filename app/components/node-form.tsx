@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { unstable_rethrow } from "next/navigation";
+import { unstable_isUnrecognizedActionError, unstable_rethrow } from "next/navigation";
 import { Fragment, useActionState, useEffect, useId, useRef, useState } from "react";
 import { useFormStatus } from "react-dom";
 
@@ -41,11 +41,15 @@ const INITIAL_STATE: ActionState = { success: false, errors: {}, message: "" };
 type FormAction = (prev: ActionState, formData: FormData) => Promise<ActionState>;
 
 /**
- * `action`, answering "Couldn't save" when it can't answer itself: the server is unreachable, or
- * no longer knows the action after a rebuild. Without this, useActionState throws the rejection
- * to (app)/error.tsx, which says the page couldn't load and drops what was typed. The redirect
- * that ends a save reaches the client as a rejection too, so Next's own errors go on through.
- * The cost: the form no longer posts before hydration, which its Type select needs anyway.
+ * `action`, answering for it when it can't answer itself. Without this, useActionState throws the
+ * rejection to (app)/error.tsx, which says the page couldn't load and drops what was typed. The
+ * redirect that ends a save reaches the client as a rejection too, so Next's own errors go on
+ * through. The cost: the form no longer posts before hydration, which its Type select needs
+ * anyway.
+ *
+ * A page older than the running build posts an action id the server no longer knows, since ids
+ * change between builds, so trying again can't work until the page is reloaded. Any other
+ * rejection, such as an unreachable server, may pass, so it says to try again.
  */
 function answeringFailures(action: FormAction): FormAction {
   return async (prev, formData) => {
@@ -54,7 +58,10 @@ function answeringFailures(action: FormAction): FormAction {
     } catch (error) {
       unstable_rethrow(error);
       console.error("NodeForm: the save didn't answer", error);
-      return { success: false, errors: {}, message: "Couldn't save. Try again." };
+      const message = unstable_isUnrecognizedActionError(error)
+        ? "Synapse has been updated since this page opened. Reload the page, then add again."
+        : "Couldn't save. Try again.";
+      return { success: false, errors: {}, message };
     }
   };
 }

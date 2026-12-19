@@ -146,3 +146,25 @@ test("a failed save says why and keeps the input (AC4)", async ({ page }) => {
   await expect(main.getByText("Book", { exact: true })).toBeVisible();
   await expect(main.getByText("700 BCE", { exact: true })).toBeVisible();
 });
+
+test("a save from a page older than the running build says to reload (AC4)", async ({ page }) => {
+  // A rebuild gives each action a new id. Posting an id the server doesn't know, as an Add page
+  // opened before `docker compose up --build` would, gets the server's real answer to that.
+  await page.route("**/add", async (route) => {
+    const headers = route.request().headers();
+    if (route.request().method() !== "POST" || !headers["next-action"]) return route.continue();
+    const id = headers["next-action"];
+    const stale = id.slice(0, -1) + (id.endsWith("0") ? "1" : "0");
+    await route.continue({ headers: { ...headers, "next-action": stale } });
+  });
+  const title = `Nostalghia ${RUN}`;
+
+  await add(page, { title, year: "1983" });
+
+  await expect(page.getByRole("main").getByRole("alert")).toHaveText(
+    "Synapse has been updated since this page opened. Reload the page, then add again.",
+  );
+  await expect(page.getByLabel("Title", { exact: true })).toHaveValue(title);
+  await expect(page.getByLabel("Year", { exact: true })).toHaveValue("1983");
+  expect(await countTitle(title)).toBe(0);
+});
