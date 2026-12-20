@@ -2,7 +2,7 @@
 // never opens a transaction, so an action can run it inside its own and the integration tests
 // inside theirs (`app/lib/db/index.ts`).
 
-import { and, asc, eq, sql } from "drizzle-orm";
+import { and, asc, eq, inArray, sql } from "drizzle-orm";
 
 import { nodes } from "@/drizzle/schema";
 import type { DbHandle } from "@/lib/db";
@@ -54,4 +54,16 @@ export async function findSameName(
     .where(and(eq(nodes.type, type), sql`lower(${nodes.title}) = lower(${title.trim()})`))
     .orderBy(sql`${nodes.year} asc nulls last`, asc(nodes.id))
     .limit(5);
+}
+
+/**
+ * The nodes of `types`, as the Library lists them: A to Z by title ignoring case, then by year
+ * with no year last, then in the order made. 1.14's table replaces it.
+ */
+export async function listNodes(h: DbHandle, types: readonly NodeType[]): Promise<NodeSummary[]> {
+  return h
+    .select(summary)
+    .from(nodes)
+    .where(inArray(nodes.type, [...types]))
+    .orderBy(sql`lower(${nodes.title})`, sql`${nodes.year} asc nulls last`, asc(nodes.id));
 }
