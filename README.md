@@ -22,6 +22,14 @@ what has landed.
 1. Copy `.env.example` to `.env`, which git ignores, and replace each placeholder. Generate each
    password with `openssl rand -hex 24`. The passwords go into connection URLs unescaped, so the
    migrate job stops on any character outside `A-Z a-z 0-9 . _ ~ -`.
+
+   The metadata providers' variables are optional. `TMDB_READ_TOKEN` is TMDB's API Read Access
+   Token, for film and TV search, from https://www.themoviedb.org/settings/api. Without it, that
+   search says it isn't set up, and adding by hand still works. `METADATA_CONTACT`, an email
+   address or URL, goes in every provider request's User-Agent, so a provider can reach you
+   rather than block the install. Leave `TMDB_API_URL` and `TMDB_IMAGE_URL` unset: they default
+   to TMDB's own servers, and only the end-to-end tests change them.
+
 2. From the repository root, start the stack:
 
    ```bash

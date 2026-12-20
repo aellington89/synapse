@@ -91,6 +91,12 @@ services:
     environment:
       # synapse_app, never the superuser: DML on the app's tables, read-only on users, and no DDL.
       DATABASE_URL: postgresql://synapse_app:${SYNAPSE_APP_DB_PASSWORD}@postgres:5432/synapse
+      # The metadata providers, from .env (.env.example explains each). All are optional, and
+      # `:-` passes an unset one as blank, which the app reads as unset, without a warning.
+      TMDB_READ_TOKEN: ${TMDB_READ_TOKEN:-}
+      METADATA_CONTACT: ${METADATA_CONTACT:-}
+      TMDB_API_URL: ${TMDB_API_URL:-}
+      TMDB_IMAGE_URL: ${TMDB_IMAGE_URL:-}
     depends_on:
       migrate:
         condition: service_completed_successfully
