@@ -37,7 +37,11 @@ Layout of `app/`, the only Node package (run npm commands there, or with `npm --
   with `lib/validations/` before any query, answers a failure with an `ActionState`
   (`state.ts`), and logs a database error's `reason`. After its `try` (`redirect` throws), it
   calls `revalidatePath` for each page that lists what it wrote, since Next's client cache
-  serves a visited page again on Back, and then redirects.
+  serves a visited page again on Back, and then redirects. `lib/metadata/` is the metadata
+  providers, server only: `types.ts` has `MetadataProvider` and what it returns, `config.ts`
+  reads the providers' environment on each call (a blank value is unset, as Compose passes
+  one), and `throttle.ts`'s `waitForSlot` is the per-provider FIFO, on `globalThis`, that every
+  provider request waits on before it's sent.
 - `drizzle/`: `schema.ts`, and the migrations `npm run db:generate` writes from it into
   `drizzle/migrations/`. Migrations are forward-only. What drizzle-kit can't model, such as an
   extension or a trigger, goes in a custom migration (`npm run db:generate -- --custom
