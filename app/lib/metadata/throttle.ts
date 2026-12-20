@@ -13,7 +13,10 @@ type Waiter = { grant: () => void };
 
 type Queue = {
   waiters: Waiter[];
-  /** When the next slot opens, in `Date.now()` milliseconds. */
+  /**
+   * When the next slot opens, in `performance.now()` milliseconds: a monotonic clock, since a
+   * wall clock stepped back would hold the queue for as long as it moved.
+   */
   nextAt: number;
   timer: ReturnType<typeof setTimeout> | null;
 };
@@ -35,7 +38,7 @@ function queueFor(provider: ProviderName): Queue {
 /** Grants each waiter whose slot has opened, then waits for the next slot, if anyone's left. */
 function drain(provider: ProviderName, queue: Queue): void {
   queue.timer = null;
-  const now = Date.now();
+  const now = performance.now();
   if (queue.waiters.length > 0 && now >= queue.nextAt) {
     queue.nextAt = now + THROTTLE_INTERVAL_MS[provider];
     queue.waiters.shift()!.grant();

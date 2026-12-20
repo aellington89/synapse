@@ -11,10 +11,10 @@ const STATE_KEY = "__synapseMetadataThrottles";
 /** Queues `count` requests, and records when each is granted, by its index. */
 function queue(count: number, signals: (AbortSignal | undefined)[] = []) {
   const granted: { index: number; at: number }[] = [];
-  const start = Date.now();
+  const start = performance.now();
   const promises = Array.from({ length: count }, (_, index) =>
     waitForSlot("TMDB", signals[index]).then(() => {
-      granted.push({ index, at: Date.now() - start });
+      granted.push({ index, at: performance.now() - start });
     }),
   );
   return { granted, promises };
