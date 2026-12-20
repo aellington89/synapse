@@ -1,5 +1,7 @@
 import { expect, test } from "@playwright/test";
 
+import { tabTo } from "./support/keyboard";
+
 test("the home page opens the Library in the shell", async ({ page }) => {
   await page.goto("/");
 
@@ -10,9 +12,8 @@ test("the home page opens the Library in the shell", async ({ page }) => {
 test("the theme toggle switches to dark from the keyboard", async ({ page }) => {
   await page.goto("/");
 
-  // By its role, since the header's links and the page's own come before it in the tab order.
-  await page.getByRole("button", { name: "Theme: system" }).focus();
-  await expect(page.getByRole("button", { name: "Theme: system" })).toBeFocused();
+  // By Tab, past the header's Library and Add links, as a keyboard user reaches it.
+  await tabTo(page, page.getByRole("button", { name: "Theme: system" }));
 
   await page.keyboard.press("Enter");
   await expect(page.getByRole("button", { name: "Theme: light" })).toBeVisible();

@@ -1,5 +1,6 @@
-import { expect, type Locator, type Page, test } from "@playwright/test";
+import { expect, type Page, test } from "@playwright/test";
 
+import { tabTo } from "./support/keyboard";
 import { deleteRun, insertNode, newRun } from "./support/nodes";
 
 const RUN = newRun();
@@ -9,15 +10,6 @@ const OTHERS = "People, groups, studios, labels, and universes";
 test.afterAll(async () => {
   await deleteRun(RUN);
 });
-
-/** Presses Tab until `target` has focus, as a keyboard user would, giving up after `max`. */
-async function tabTo(page: Page, target: Locator, max = 20) {
-  for (let presses = 0; presses < max; presses++) {
-    if (await target.evaluate((element) => element === document.activeElement)) return;
-    await page.keyboard.press("Tab");
-  }
-  await expect(target).toBeFocused();
-}
 
 /** A section's row that holds `title`. */
 function row(page: Page, section: string, title: string) {
@@ -58,6 +50,30 @@ test("lists a title under Titles and a person in the second section, each linkin
   await row(page, "Titles", film).getByRole("link", { name: film }).click();
   await expect(page).toHaveURL(`/nodes/${filmId}`);
   await expect(page.getByRole("main").getByRole("heading", { level: 1 })).toHaveText(film);
+});
+
+test("Back from a node added from the Library shows the Library with it (AC6)", async ({
+  page,
+}) => {
+  const title = `Solaris ${RUN}`;
+  await page.goto("/library");
+  await expect(row(page, "Titles", title)).toHaveCount(0);
+
+  await page.getByRole("banner").getByRole("link", { name: "Add" }).click();
+  await expect(page).toHaveURL("/add");
+  await page.getByLabel("Title", { exact: true }).fill(title);
+  await page.getByLabel("Year", { exact: true }).fill("1972");
+  await page.getByRole("button", { name: "Add", exact: true }).click();
+  await expect(page).toHaveURL(NODE_PAGE);
+
+  // Back and forward are served from Next's client cache, unless the save revalidated it.
+  await page.goBack();
+  await expect(page).toHaveURL("/add");
+  await page.goBack();
+
+  await expect(page).toHaveURL("/library");
+  await expect(row(page, "Titles", title)).toContainText("Film");
+  await expect(row(page, "Titles", title)).toContainText("1972");
 });
 
 test("the header has Library and Add, marks the current page, and each answers 200 (AC7)", async ({

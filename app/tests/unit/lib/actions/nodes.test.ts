@@ -24,6 +24,10 @@ vi.mock("next/navigation", async (importOriginal) => ({
 }));
 const { redirect } = await import("next/navigation");
 
+// The real one needs a request's store, which a unit test hasn't got.
+vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
+const { revalidatePath } = await import("next/cache");
+
 const ID = "0193b5c4-7a2e-7000-8000-000000000001";
 const prev: ActionState = { success: false, errors: {}, message: "" };
 
@@ -76,7 +80,7 @@ describe("createNodeAction", () => {
     expect(createNode).not.toHaveBeenCalled();
   });
 
-  it("saves the trimmed title and the stored year, then opens the node's page (AC1)", async () => {
+  it("saves the trimmed title and the stored year, revalidates the Library, then opens the node's page (AC1)", async () => {
     vi.mocked(createNode).mockResolvedValue({ id: ID });
 
     await expect(
@@ -88,6 +92,7 @@ describe("createNodeAction", () => {
       title: "The Iliad",
       year: -800,
     });
+    expect(revalidatePath).toHaveBeenCalledExactlyOnceWith("/library");
     expect(redirect).toHaveBeenCalledExactlyOnceWith(`/nodes/${ID}`);
   });
 
@@ -118,6 +123,7 @@ describe("createNodeAction", () => {
       message: 'A universe called "Middle-earth" is already in Synapse',
       existing: { id: ID, title: "Middle-earth" },
     });
+    expect(revalidatePath).not.toHaveBeenCalled();
     expect(redirect).not.toHaveBeenCalled();
     expect(log).not.toHaveBeenCalled();
   });
@@ -166,6 +172,7 @@ describe("createNodeAction", () => {
     expect(log).toHaveBeenCalledExactlyOnceWith(
       "createNodeAction: connect ECONNREFUSED 127.0.0.1:5434",
     );
+    expect(revalidatePath).not.toHaveBeenCalled();
     expect(redirect).not.toHaveBeenCalled();
   });
 });

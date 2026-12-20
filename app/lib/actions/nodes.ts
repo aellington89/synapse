@@ -1,5 +1,6 @@
 "use server";
 
+import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 
 import { type ActionState, buildFieldErrors } from "@/lib/actions/state";
@@ -13,7 +14,9 @@ import { nodeInputSchema } from "@/lib/validations/node";
  * The Add form's action. It checks the form first, so a malformed payload never reaches the
  * database, then saves the node and opens its page. A universe whose name is taken (ignoring case,
  * `nodes_unique_name`) is refused with a link to the one already in Synapse; any other failure is
- * logged with pg's own error and answered "Couldn't save. Try again." #44 adds its session check.
+ * logged with pg's own error and answered "Couldn't save. Try again." A save revalidates the
+ * Library, so Back doesn't show it from Next's client cache without the new node. #44 adds its
+ * session check.
  */
 export async function createNodeAction(
   _prev: ActionState,
@@ -38,7 +41,9 @@ export async function createNodeAction(
     return couldNotSave(error);
   }
 
-  // After the `try`, since `redirect` throws. From a form action, it's a client-side navigation.
+  // After the `try`, since `redirect` throws. From a form action, it's a client-side navigation,
+  // and `revalidatePath` purges the client cache, which back/forward would otherwise serve.
+  revalidatePath("/library");
   redirect(`/nodes/${id}`);
 }
 
