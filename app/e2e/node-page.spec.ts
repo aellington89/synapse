@@ -39,7 +39,7 @@ for (const [name, id] of [
     await page.goto(`/nodes/${id}`);
 
     await expect(page.getByRole("heading", { name: "Not found" })).toBeVisible();
-    await page.getByRole("link", { name: "Go to Synapse's home page" }).click();
-    await expect(page).toHaveURL("/");
+    await page.getByRole("link", { name: "Go to the Library" }).click();
+    await expect(page).toHaveURL("/library");
   });
 }
