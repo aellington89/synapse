@@ -15,6 +15,12 @@ sections when a release is cut.
   least-privilege role for the app, and the app on `127.0.0.1:3002`, beside a running
   finance-stack. The home page follows your system's light or dark theme, with a toggle, and
   `GET /api/health` reports whether the app can reach its database.
+- **1.3 Titles by Hand** (2026-12-19) — Add a film, TV series, game, book, or album by hand,
+  with an optional year typed as `1999` or `300 BCE`, or a person, group, studio, label, or
+  universe by name, and land on its own page. `/` now opens the Library, which lists your titles
+  A to Z and, below them, the people, groups, studios, labels, and universes you've added, and
+  the header links to Library and Add. Two films or two people can share a name, but a universe
+  can't be added twice: Synapse links to the one it already has.
 
 ### Internal
 

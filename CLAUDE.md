@@ -14,9 +14,10 @@ standalone build, on `127.0.0.1:3002`). Sign-in arrives with #44.
 Layout of `app/`, the only Node package (run npm commands there, or with `npm --prefix app`):
 
 - `app/`: routes (App Router). `app/app/api/health/route.ts` is the public liveness check. Pages
-  go in the `(app)` route group, which #44 gives its signed-in layout (the placeholder home page
-  joins it as #6's redirect to the Library); `(app)/error.tsx` is their error boundary, and each
-  page reads through `loggedRead`, so the log names a failed read's cause.
+  go in the `(app)` route group, which #44 gives its signed-in layout. There, `page.tsx`
+  redirects `/` to `/library` until Atlas (#14) takes its place, `(app)/error.tsx` is the pages'
+  error boundary, and each page reads through `loggedRead`, so the log names a failed read's
+  cause.
 - `components/`: the app's components. `components/ui/` holds shadcn's copied components:
   add one with `npx shadcn add <name>`, then format it. If it imports `cn` from the `cn`
   package, import it from `@/lib/utils` instead. That's finance-stack's helper on `clsx` and
@@ -34,8 +35,9 @@ Layout of `app/`, the only Node package (run npm commands there, or with `npm --
   `lib/validations/` holds the zod schemas that check what a form or a route sends, with an
   authored message on every rule. `lib/actions/` holds the server actions: each checks its input
   with `lib/validations/` before any query, answers a failure with an `ActionState`
-  (`state.ts`), logs a database error's `reason`, and redirects after its `try`, since
-  `redirect` throws.
+  (`state.ts`), and logs a database error's `reason`. After its `try` (`redirect` throws), it
+  calls `revalidatePath` for each page that lists what it wrote, since Next's client cache
+  serves a visited page again on Back, and then redirects.
 - `drizzle/`: `schema.ts`, and the migrations `npm run db:generate` writes from it into
   `drizzle/migrations/`. Migrations are forward-only. What drizzle-kit can't model, such as an
   extension or a trigger, goes in a custom migration (`npm run db:generate -- --custom
@@ -62,7 +64,8 @@ headings, American spelling), on `scripts/docs-lint.mjs`: a copy of dev_process'
 Conventions:
 
 - Next.js 16 differs from older versions: read the guide in `app/node_modules/next/dist/docs/`
-  before using an API you're unsure of, and heed deprecation notices.
+  before using an API you're unsure of, and heed deprecation notices. Its API reference is
+  `app/node_modules/next/dist/docs/app/api-reference/`, not the numbered folders specs cited.
 - Node 26, in CI and the images. TypeScript is held on `~6.0` and ESLint on `^9`,
   for the reasons in `app/package.json`'s `//typescript` and `//eslint` notes.
 - Ports: 3002 for `npm run dev`, `npm start`, and the app container, so stop `synapse-app`
@@ -73,6 +76,13 @@ Conventions:
 - A constraint test asserts the SQLSTATE and `DatabaseError.constraint`, sets up its row so only
   that constraint can fire, and suffixes unique names and ids with the file's per-run `RUN`, so
   dev rows in `synapse_test` can't collide (`app/tests/integration/nodes.test.ts`).
+- A form mirrors `app/components/node-form.tsx`: controlled fields, since React resets
+  uncontrolled ones after an action; a hidden input carrying a `Select`'s value; its action
+  wrapped in `answeringFailures`, so a rejected action (an unreachable server, or a rebuilt one
+  that no longer knows it) answers with a message instead of `(app)/error.tsx` dropping the
+  input (move it to `lib/actions/` for the second form); and, when an answer arrives, focus on
+  the first invalid field, or the submit button, since disabling the focused button leaves
+  Chromium's focus on `<body>`. jsdom keeps focus there, so an end-to-end case asserts it.
 
 Gotchas:
 
@@ -87,24 +97,25 @@ Gotchas:
   synapse-fresh up --build` in the clone, which gets its own empty volume. Remove it with
   `down -v` under the same `-p`, never without.
 - Postgres's `\s` doesn't match a no-break space (U+00A0), which JS `trim()` strips, so
-  `nodes_title_trimmed` lets `"Cyberpunk "` through: any writer trims titles with `trim()`
-  first. A decimal written to a `smallint` is rounded before its check runs (10.4 is stored as
-  10), so an action refuses non-integers itself.
+  `nodes_title_trimmed` lets `"Cyberpunk "` through: `createNode` trims with `trim()`, and so
+  must any other writer. A decimal written to a `smallint` is rounded before its check runs
+  (10.4 is stored as 10), so an action refuses non-integers itself.
+- React queues a second submit behind a pending `useActionState` action, and drops one queued
+  behind a redirect, so a double-submit end-to-end case passes even without `disabled`: hold the
+  POST open with `page.route` and assert the button disabled first (`app/e2e/add.spec.ts`).
 
 ## Commands
+
+The Dev process table below has the rest: run the app, format, and the unit tests.
 
 - **Verify:** `node scripts/dev-process/check-process.mjs && node scripts/check-docs.mjs &&
   npm --prefix app run verify` (the docs check, Prettier, ESLint, `tsc`, and Vitest). Vitest's
   integration project needs Postgres up and migrated, `app/.env.local`, and psql 15 or later on
   the host (it runs `migrate.sh`, as `db:migrate:test` does).
-- **Run the app:** `docker compose up --build`, from the repository root, with `.env` from
-  `.env.example`: Postgres, the migrate job, then the app on `http://127.0.0.1:3002`.
 - **Postgres only, for development:** `docker compose up -d --build postgres migrate`.
 - **Migrate `synapse_test`:** `npm --prefix app run db:migrate:test`, after a change to
   `app/drizzle/`. It refuses unless `app/.env.local` names `synapse_test` and its
   `SYNAPSE_APP_DB_PASSWORD` matches the running stack's.
-- **Format:** `npm --prefix app run format`.
-- **Unit and component tests:** `npm --prefix app run test:unit`.
 - **End-to-end tests:** `npm --prefix app run test:e2e` (builds first, and needs Postgres up
   and migrated; the first run needs `npx playwright install chromium` in `app/`).
 - **Dependency audit:** `npm --prefix app run check:audit` (the runtime tree, against

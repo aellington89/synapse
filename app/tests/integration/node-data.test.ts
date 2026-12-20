@@ -1,7 +1,8 @@
 // The node data functions, as synapse_app, on a Drizzle handle over the case's own connection:
 // creating and reading a node (AC1's data), storing a trimmed title and a BCE year (AC5), the
-// duplicate-universe refusal and the same-name lookup (AC2's data). Each case runs in a
-// transaction that's rolled back, which the functions never commit, since none opens one.
+// duplicate-universe refusal and the same-name lookup (AC2's data), and the Library's list (AC6).
+// Each case runs in a transaction that's rolled back, which the functions never commit, since
+// none opens one.
 
 import { randomUUID } from "node:crypto";
 
@@ -12,7 +13,8 @@ import { describe, expect, it } from "vitest";
 import * as schema from "@/drizzle/schema";
 import type { DbHandle } from "@/lib/db";
 import { isUniqueViolation } from "@/lib/db/errors";
-import { createNode, findSameName, getNode } from "@/lib/nodes/nodes";
+import { BY_HAND_TYPES } from "@/lib/graph/node-types";
+import { createNode, findSameName, getNode, listNodes } from "@/lib/nodes/nodes";
 import { nodeInputSchema } from "@/lib/validations/node";
 import { appRole, inRolledBackTransaction } from "@/tests/support/pg";
 
@@ -161,5 +163,62 @@ describe("findSameName", () => {
     expect(matches.map((match) => match.id)).toEqual(
       ["1965", "1984", "2000", "2021", "none, first"].map((key) => ids[key]),
     );
+  });
+});
+
+describe("listNodes", () => {
+  /** This run's rows from a list, since synapse_test holds dev rows too. */
+  const ofRun = <T extends { title: string }>(rows: T[]) =>
+    rows.filter((row) => row.title.endsWith(RUN));
+
+  it("lists A to Z ignoring case, then by year with no year last, then in the order made (AC6)", async () => {
+    const { ids, listed } = await asApp(async (h) => {
+      const ids: Record<string, string> = {};
+      for (const [key, type, title, year] of [
+        ["Solaris 2002", "film", `Solaris ${RUN}`, 2002],
+        ["akira", "film", `akira ${RUN}`, null],
+        ["SOLARIS 1972", "film", `SOLARIS ${RUN}`, 1972],
+        ["Solaris, first", "film", `Solaris ${RUN}`, null],
+        ["Akira 1988", "film", `Akira ${RUN}`, 1988],
+        ["Dune", "book", `Dune ${RUN}`, 1965],
+        ["solaris, second", "film", `solaris ${RUN}`, null],
+      ] as const) {
+        ids[key] = (await createNode(h, { type, title, year })).id;
+      }
+      return { ids, listed: ofRun(await listNodes(h, BY_HAND_TYPES)) };
+    });
+
+    expect(listed.map((row) => row.id)).toEqual(
+      [
+        "Akira 1988",
+        "akira",
+        "Dune",
+        "SOLARIS 1972",
+        "Solaris 2002",
+        "Solaris, first",
+        "solaris, second",
+      ].map((key) => ids[key]),
+    );
+    expect(listed[2]).toEqual({ id: ids.Dune, type: "book", title: `Dune ${RUN}`, year: 1965 });
+  });
+
+  it("lists only the types it's given (AC6)", async () => {
+    const { byHand, people } = await asApp(async (h) => {
+      for (const [type, title] of [
+        ["film", `Paprika ${RUN}`],
+        ["person", `Satoshi Kon ${RUN}`],
+        ["universe", `Discworld ${RUN}`],
+        ["theme", `Dreams ${RUN}`],
+      ] as const) {
+        await createNode(h, { type, title, year: null });
+      }
+      return {
+        byHand: ofRun(await listNodes(h, BY_HAND_TYPES)),
+        people: ofRun(await listNodes(h, ["person"])),
+      };
+    });
+
+    expect(byHand.map((row) => row.type)).toEqual(["universe", "film", "person"]);
+    expect(people.map((row) => row.title)).toEqual([`Satoshi Kon ${RUN}`]);
   });
 });

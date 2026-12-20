@@ -1,18 +1,19 @@
 import { expect, test } from "@playwright/test";
 
-test("the home page shows the shell", async ({ page }) => {
+import { tabTo } from "./support/keyboard";
+
+test("the home page opens the Library in the shell", async ({ page }) => {
   await page.goto("/");
 
   await expect(page.getByRole("banner")).toContainText("Synapse");
-  await expect(page.getByRole("main")).toContainText("Synapse is running");
+  await expect(page.getByRole("main").getByRole("heading", { level: 1 })).toHaveText("Library");
 });
 
 test("the theme toggle switches to dark from the keyboard", async ({ page }) => {
   await page.goto("/");
 
-  // The toggle is the page's only focusable element, so the first Tab reaches it.
-  await page.keyboard.press("Tab");
-  await expect(page.getByRole("button", { name: "Theme: system" })).toBeFocused();
+  // By Tab, past the header's Library and Add links, as a keyboard user reaches it.
+  await tabTo(page, page.getByRole("button", { name: "Theme: system" }));
 
   await page.keyboard.press("Enter");
   await expect(page.getByRole("button", { name: "Theme: light" })).toBeVisible();

@@ -15,10 +15,16 @@ None. Synapse is a new repository and starts on the shared process as it is.
       code (lockfiles and generated files aside), and a part estimated past about 400 is split
       before `stage: ready`. #4 was planned in two parts and shipped in four, each split found
       mid-implementation.
-- [ ] Tests are estimated from their cases, not their files: Prettier gives each `it.each` row,
-      and each entry of a long list, lines of its own, so a table-driven integration case comes
-      to about 9 lines with its setup. #5 was planned in four parts and shipped in six: its
-      test files ran about twice their estimates.
+- [ ] Tests are estimated from their cases, not their files, and a table counts each input the
+      test plan lists as a case: Prettier gives each `it.each` row, and each entry of a long
+      list, lines of its own, so a table-driven integration case comes to about 9 lines with its
+      setup. #5 was planned in four parts and shipped in six, its test files about twice their
+      estimates. #6's part 1 planned about 45 cases and wrote about 170, one per listed input.
+- [ ] A part that adds a form estimates its accessibility and failure paths with their tests:
+      `aria-invalid` and `aria-describedby` on each field, focus when an answer arrives, a
+      rejected action, and a stale message after a field changes (`CLAUDE.md`, the form
+      convention). #6's Add page (#82) was planned at about 400 lines and shipped at 742, most
+      of the difference those paths, found in review.
 - [ ] A criterion that waits on an outside event, such as the first Dependabot PR, names
       evidence that exists before the closing PR merges, such as the job's log. The event
       itself goes to a follow-up chore (#4's AC9 and #59).
@@ -34,6 +40,12 @@ None yet.
 - A shell default for a variable that names a database is `${VAR-default}`, and an empty value
   is rejected: `${VAR:-default}` treats `VAR=` as unset and falls back to the real database
   (`app/scripts/migrate.sh`).
+- An end-to-end assertion on a short value, such as a year or a type label, matches it exactly
+  (`getByText("1999", { exact: true })`), not with `toContainText` on a container: every title
+  there ends in a hex `RUN`, which can hold the value (`app/e2e/node-page.spec.ts`).
+- A back-and-forward case proves a page is fresh after a write: a test that returns through a
+  link or `page.goto` fetches the page again, so it misses a missing `revalidatePath`
+  (`app/e2e/library.spec.ts`, "Back from a node added from the Library").
 
 ## Testing
 
