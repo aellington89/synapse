@@ -4,8 +4,9 @@ Synapse is a self-hosted, single-user web app for the films, series, games, book
 you've lived with, connected as a graph. It runs on your own host with Docker Compose, beside
 finance-stack if you run that too.
 
-Phase 1 is underway ([the plan](docs/design/phase-1-core-graph.md)). Today Synapse is the app's
-shell: Postgres, the migrate job, and a home page with light, dark, and system themes. Titles,
+Phase 1 is underway ([the plan](docs/design/phase-1-core-graph.md)). Today you can add films,
+TV series, games, books, and albums by hand, with the people, groups, studios, labels, and
+universes around them, open each one's page, and find them all again in the Library. Search,
 the graph, and sign-in arrive with the next issues, and [the changelog](CHANGELOG.md) records
 what has landed.
 
