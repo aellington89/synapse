@@ -21,7 +21,7 @@ export default function AboutPage() {
           Metadata
         </h2>
         <div className="mt-4 flex flex-col gap-3">
-          <Image src="/attribution/tmdb.svg" alt="TMDB" width={123} height={16} />
+          <Image src="/attribution/tmdb.svg" alt="TMDB" width={92} height={12} />
           <p>
             This product uses TMDB and the TMDB APIs but is not endorsed, certified, or otherwise
             approved by TMDB.

@@ -249,7 +249,8 @@ function subtitleOf(source: TitleSource, details: TitleDetails): string | null {
 /**
  * Searches TMDB's films or series, and gives each result its subtitle from the title's details,
  * through the throttle and the cache. The subtitles share the search's 5-second deadline: one
- * still waiting then is aborted and left null, as is one whose details fail. Rejects as
+ * still waiting then is aborted and left null, as is one whose details fail, which is logged.
+ * Rejects as
  * `providerFetch` does for the search itself, with the caller's abort reason when `signal`
  * aborts, and with `ProviderError` when `TMDB_READ_TOKEN` isn't set.
  */
@@ -285,7 +286,17 @@ export async function tmdbSearch(
       results.map((result) =>
         tmdbDetails(source, result.externalId, { signal: subtitleSignal }).then(
           (details) => subtitleOf(source, details),
-          () => null,
+          (error: unknown) => {
+            // The deadline and the caller's cancel are expected. Anything else is logged, so a
+            // run of missing subtitles names its cause. The message has the path, not the query.
+            if (!subtitleSignal.aborted) {
+              const message = error instanceof Error ? error.message : String(error);
+              console.error(
+                `TMDB search: no subtitle for ${source}/${result.externalId}: ${message}`,
+              );
+            }
+            return null;
+          },
         ),
       ),
     );

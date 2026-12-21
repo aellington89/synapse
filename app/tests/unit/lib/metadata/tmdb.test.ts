@@ -521,6 +521,7 @@ describe("tmdbSearch", () => {
       },
       "/3/movie/64956": directed("Kept"),
     });
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
     let settled = false;
     const outcome = tmdbSearch("tmdb_movie", "inception", new AbortController().signal).finally(
       () => (settled = true),
@@ -533,9 +534,13 @@ describe("tmdbSearch", () => {
     expect(waiting?.aborted).toBe(true);
     expect(subtitles(results)).toMatchObject({ "27205": null, "64956": "Kept" });
     expect(results).toHaveLength(5);
+    // The deadline is expected, so it isn't logged. The other three are 404s from `serve`.
+    expect(log.mock.calls.map(([line]) => line).filter((line) => /27205/.test(line))).toEqual([]);
+    log.mockRestore();
   });
 
-  it("leaves only a failed details request's subtitle null", async () => {
+  it("leaves only a failed details request's subtitle null, and logs why", async () => {
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
     serve({
       "/3/search/movie": () => Response.json(searchMovieFixture),
       "/3/movie/27205": () => new Response("{}", { status: 404 }),
@@ -552,6 +557,15 @@ describe("tmdbSearch", () => {
       "1359046": null,
       "250845": "Kept",
     });
+    expect(log.mock.calls.map(([line]) => line)).toEqual(
+      expect.arrayContaining([
+        "TMDB search: no subtitle for tmdb_movie/27205: TMDB answered 404 for /3/movie/27205",
+        "TMDB search: no subtitle for tmdb_movie/64956: TMDB answered 503 for /3/movie/64956",
+        expect.stringMatching(/^TMDB search: no subtitle for tmdb_movie\/1359046: .*no title/),
+      ]),
+    );
+    expect(log.mock.calls.join("\n")).not.toContain("inception");
+    log.mockRestore();
   });
 
   it("rejects with ProviderUnavailable when the search takes over 5 seconds", async () => {
