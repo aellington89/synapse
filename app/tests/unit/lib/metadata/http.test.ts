@@ -13,7 +13,7 @@ import {
 } from "@/lib/metadata/http";
 
 const STATE_KEY = "__synapseMetadataThrottles";
-const URL = "https://api.themoviedb.org/3/search/movie?query=secret+search";
+const SEARCH_URL = "https://api.themoviedb.org/3/search/movie?query=secret+search";
 
 const fetchMock = vi.fn<typeof fetch>();
 
@@ -27,7 +27,7 @@ function hangingFetch(): typeof fetch {
 
 /** Sends a request and settles it, giving back its error, or its body when it succeeds. */
 function send(options: { signal?: AbortSignal; timeoutMs?: number } = {}) {
-  return providerFetch(URL, {
+  return providerFetch(SEARCH_URL, {
     provider: "TMDB",
     timeoutMs: options.timeoutMs ?? 5000,
     signal: options.signal,
@@ -69,7 +69,7 @@ describe("providerFetch", () => {
 
     expect(await send()).toEqual({ results: [] });
     const [url, init] = fetchMock.mock.calls[0];
-    expect(url).toBe(URL);
+    expect(url).toBe(SEARCH_URL);
     const headers = new Headers(init?.headers);
     expect(headers.get("User-Agent")).toBe("Synapse (+owner@example.com)");
     expect(headers.get("Accept")).toBe("application/json");
@@ -97,6 +97,34 @@ describe("providerFetch", () => {
     expect(error).toBeInstanceOf(ProviderUnavailable);
     expect(error).toMatchObject({ status: null });
     expect(fetchMock.mock.calls[0][1]?.signal?.aborted).toBe(true);
+  });
+
+  it("answers a body that stalls past its deadline with ProviderUnavailable", async () => {
+    fetchMock.mockImplementation(
+      async (_input, init) =>
+        new Response(
+          new ReadableStream({
+            start(controller) {
+              controller.enqueue(new TextEncoder().encode('{"results":'));
+              init?.signal?.addEventListener("abort", () => controller.error(init.signal!.reason));
+            },
+          }),
+        ),
+    );
+    const outcome = send({ timeoutMs: 5000 });
+    await vi.advanceTimersByTimeAsync(5000);
+    expect(await outcome).toMatchObject({ name: "ProviderUnavailable", status: null });
+  });
+
+  it("answers a request whose deadline passes in the queue with ProviderUnavailable, unsent", async () => {
+    fetchMock.mockImplementation(hangingFetch());
+    const first = send({ timeoutMs: 1000 });
+    const queued = send({ timeoutMs: 20 });
+    await vi.advanceTimersByTimeAsync(20);
+    expect(await queued).toMatchObject({ name: "ProviderUnavailable", status: null });
+    await vi.advanceTimersByTimeAsync(1000);
+    await first;
+    expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 
   it("answers a network failure with ProviderUnavailable", async () => {
