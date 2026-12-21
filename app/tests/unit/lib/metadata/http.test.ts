@@ -153,6 +153,15 @@ describe("providerFetch", () => {
     expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 
+  it("answers the caller's abort as itself when fetch fails another way, not as unavailable", async () => {
+    const caller = new AbortController();
+    fetchMock.mockImplementation(async () => {
+      caller.abort();
+      throw new TypeError("fetch failed", { cause: new Error("socket closed") });
+    });
+    expect(await send({ signal: caller.signal })).toMatchObject({ name: "AbortError" });
+  });
+
   it("waits for each request's throttle slot: the second is sent 50 ms after the first", async () => {
     fetchMock.mockImplementation(async () => Response.json({}));
     void send();
