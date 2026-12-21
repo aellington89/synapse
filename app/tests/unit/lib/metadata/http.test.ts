@@ -5,6 +5,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
+  MAX_RESPONSE_BYTES,
   ProviderError,
   ProviderNotFound,
   ProviderUnavailable,
@@ -132,6 +133,40 @@ describe("providerFetch", () => {
     expect(fetchMock).toHaveBeenCalledTimes(1);
     await vi.advanceTimersByTimeAsync(1);
     expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+
+  it("refuses a contact that can't be a header as a TypeError, sending nothing, not as unavailable", async () => {
+    vi.stubEnv("METADATA_CONTACT", "管理者 <me@example.com>");
+    fetchMock.mockResolvedValue(Response.json({}));
+    const error = await send();
+    expect(error).toBeInstanceOf(TypeError);
+    expect(error).not.toBeInstanceOf(ProviderError);
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("answers a body whose Content-Length is over the limit with ProviderError, unread", async () => {
+    const body = new ReadableStream({ pull: () => {} });
+    fetchMock.mockResolvedValue(
+      new Response(body, { headers: { "Content-Length": String(MAX_RESPONSE_BYTES + 1) } }),
+    );
+    const error = await send();
+    expect(error).toBeInstanceOf(ProviderError);
+    expect(error).not.toBeInstanceOf(ProviderUnavailable);
+  });
+
+  it("stops reading a body that streams past the limit, answering ProviderError", async () => {
+    const chunk = new Uint8Array(1024 * 1024);
+    let sent = 0;
+    const body = new ReadableStream<Uint8Array>({
+      pull(controller) {
+        sent += chunk.length;
+        controller.enqueue(chunk);
+      },
+    });
+    fetchMock.mockResolvedValue(new Response(body));
+    const error = await send();
+    expect(error).toBeInstanceOf(ProviderError);
+    expect(sent).toBeLessThanOrEqual(MAX_RESPONSE_BYTES + 2 * chunk.length);
   });
 
   it("answers a body that isn't JSON with ProviderError, naming the path but not the query", async () => {

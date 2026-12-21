@@ -37,6 +37,13 @@ export type ProviderFetchOptions = {
   headers?: Record<string, string>;
 };
 
+/**
+ * The largest body read, in bytes. A provider's response is untrusted, so one that says it's
+ * longer, or streams past this, is refused rather than buffered. TMDB's largest, the details of
+ * a long-running series with every season's cast, is far below it.
+ */
+export const MAX_RESPONSE_BYTES = 10 * 1024 * 1024;
+
 function userAgent(): string {
   const contact = metadataContact();
   return contact ? `Synapse (+${contact})` : "Synapse";
@@ -49,6 +56,39 @@ function statusError(provider: ProviderName, status: number, path: string): Prov
   return new ProviderError(provider, status, message);
 }
 
+/** Reads a body as text, refusing it once it passes `MAX_RESPONSE_BYTES`. */
+async function readCapped(
+  response: Response,
+  provider: ProviderName,
+  path: string,
+): Promise<string> {
+  const tooLong = () =>
+    new ProviderError(
+      provider,
+      response.status,
+      `${provider} answered ${path} with a body over ${MAX_RESPONSE_BYTES} bytes`,
+    );
+  if (Number(response.headers.get("Content-Length")) > MAX_RESPONSE_BYTES) {
+    await response.body?.cancel().catch(() => {});
+    throw tooLong();
+  }
+  if (!response.body) return "";
+  const reader = response.body.getReader();
+  const decoder = new TextDecoder();
+  let length = 0;
+  let text = "";
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) return text + decoder.decode();
+    length += value.byteLength;
+    if (length > MAX_RESPONSE_BYTES) {
+      await reader.cancel().catch(() => {});
+      throw tooLong();
+    }
+    text += decoder.decode(value, { stream: true });
+  }
+}
+
 /**
  * Sends a GET to a provider and returns its JSON body, for the caller to map field by field.
  * Rejects with `ProviderUnavailable`, `ProviderNotFound`, or `ProviderError`, or with the
@@ -57,21 +97,25 @@ function statusError(provider: ProviderName, status: number, path: string): Prov
 export async function providerFetch(url: string, options: ProviderFetchOptions): Promise<unknown> {
   const { provider, signal, timeoutMs } = options;
   const path = new URL(url).pathname;
+  // Built before the request, so a header that can't be sent, such as a METADATA_CONTACT with a
+  // character past U+00FF, throws its own TypeError here, not one mistaken for a network failure.
+  const headers = new Headers({
+    "User-Agent": userAgent(),
+    Accept: "application/json",
+    ...options.headers,
+  });
   const deadline = new AbortController();
   const timer = setTimeout(() => deadline.abort(), timeoutMs);
   const combined = signal ? AbortSignal.any([signal, deadline.signal]) : deadline.signal;
 
   try {
     await waitForSlot(provider, combined);
-    const response = await fetch(url, {
-      signal: combined,
-      headers: { "User-Agent": userAgent(), Accept: "application/json", ...options.headers },
-    });
+    const response = await fetch(url, { signal: combined, headers });
     if (!response.ok) {
       await response.body?.cancel().catch(() => {});
       throw statusError(provider, response.status, path);
     }
-    const text = await response.text();
+    const text = await readCapped(response, provider, path);
     try {
       return JSON.parse(text) as unknown;
     } catch (error) {
