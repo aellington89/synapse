@@ -316,10 +316,9 @@ its own navigation entry (§4).
 The proposal was accepted with 20 issues and 23 PRs. Since then, 1.1 has grown to four PRs, 1.2
 to six, 1.3 to six, and 1.4 to fourteen, and 1.3.1, 1.4.1 to 1.4.3, and 1.20 have joined the
 table, for 25 issues and 60 PRs; 1.21 (#54) was filed after acceptance and is planned in its own
-issue. At acceptance, ten M issues and
-ten S issues came to about 40 working days at most, or about eight weeks. That's four weeks more
-than the research's estimate. Music search, covers, backups, and the release pipeline were added,
-and 1.1, 1.4, and the Atlas work were split.
+issue. At acceptance, ten M issues and ten S issues came to about 40 working days at most, or
+about eight weeks. That's four weeks more than the research's estimate. Music search, covers,
+backups, and the release pipeline were added, and 1.1, 1.4, and the Atlas work were split.
 
 ## 7. UI and UX specifications
 
