@@ -20,6 +20,12 @@ export const TMDB_DETAILS_TIMEOUT_MS = 10_000;
 /** How many of a title's cast are kept, by TMDB's billing order. */
 const CAST_KEPT = 10;
 
+/**
+ * A TMDB id as Synapse stores one. Checked here too, not only by the action, since the add path
+ * and Phase 2's worker call `tmdbDetails` directly, and `encodeURIComponent` leaves `..` as it is.
+ */
+const TMDB_ID = /^[1-9][0-9]{0,9}$/;
+
 /** A poster path as TMDB gives one, such as `/ljsZTbVsrQSqZgWeep2B1QiDKuh.jpg`. */
 const POSTER_PATH = /^\/[A-Za-z0-9_-]+\.[A-Za-z0-9]+$/;
 
@@ -169,6 +175,7 @@ export async function tmdbDetails(
   options: { signal?: AbortSignal; fresh?: boolean },
 ): Promise<TitleDetails> {
   if (!isTitleSource(source)) throw new Error(`TMDB has no title details for ${source}`);
+  if (!TMDB_ID.test(externalId)) throw new Error(`Not a TMDB id: ${JSON.stringify(externalId)}`);
   const config = tmdbConfig();
   if (!config.readToken) throw new ProviderError("TMDB", null, "TMDB_READ_TOKEN isn't set");
   if (!options.fresh) {
@@ -177,7 +184,7 @@ export async function tmdbDetails(
   }
 
   const { path, append } = KINDS[source];
-  const url = `${config.apiUrl}/3/${path}/${encodeURIComponent(externalId)}?append_to_response=${append}`;
+  const url = `${config.apiUrl}/3/${path}/${externalId}?append_to_response=${append}`;
   const body = await providerFetch(url, {
     provider: "TMDB",
     signal: options.signal,

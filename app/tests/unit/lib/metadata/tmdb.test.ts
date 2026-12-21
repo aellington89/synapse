@@ -175,6 +175,7 @@ describe("mapTmdbDetails", () => {
         { name: "No id", order: 2 },
         { id: 7, name: "  ", order: 3 },
         { id: 8, name: " Kept ", order: 4 },
+        { id: 10, name: "A NUL\u0000", order: 5 },
         "not an object",
       ],
       crew: [{ id: 9, name: "No job" }, null],
@@ -236,6 +237,14 @@ describe("tmdbDetails", () => {
     await expect(tmdbDetails("tmdb_person", "525", {})).rejects.toThrow(/tmdb_person/);
     expect(fetchMock).not.toHaveBeenCalled();
   });
+
+  it.each(["..", ".", "0", "027205", " 27205", "27205/credits", "12345678901"])(
+    "refuses the id %j, sending nothing",
+    async (id) => {
+      await expect(tmdbDetails("tmdb_movie", id, {})).rejects.toThrow(/Not a TMDB id/);
+      expect(fetchMock).not.toHaveBeenCalled();
+    },
+  );
 
   it("passes ProviderNotFound through, and caches nothing for it", async () => {
     fetchMock.mockResolvedValueOnce(new Response("{}", { status: 404 }));

@@ -17,6 +17,7 @@ describe("providerTitle", () => {
   it.each([
     { label: "an empty string", value: "" },
     { label: "whitespace only", value: " \u00a0\t" },
+    { label: "a NUL, which Postgres can't store", value: "Inception\u0000" },
     { label: "a number", value: 42 },
     { label: "null", value: null },
     { label: "a missing value", value: undefined },
