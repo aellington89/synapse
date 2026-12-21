@@ -3,7 +3,9 @@ import { tmdbConfig } from "@/lib/metadata/config";
 import { ProviderError, ProviderRecordUnusable, providerFetch } from "@/lib/metadata/http";
 import type {
   ExternalIdSource,
+  MetadataProvider,
   ProviderCredit,
+  ProviderResult,
   ProviderTitleType,
   TitleDetails,
 } from "@/lib/metadata/types";
@@ -11,11 +13,21 @@ import { providerTitle, yearFromDate } from "@/lib/metadata/values";
 import { CREDIT_ROLES, type CreditRole } from "@/lib/graph/edge-types";
 
 // TMDB (#7, TMDB): a title's details, with its credits in the same request through
-// `append_to_response`, mapped field by field from the untrusted body. Part 4 adds the search,
-// and the provider object the registry hands out.
+// `append_to_response`, and the search, whose results take their subtitles from those details.
+// Each body is mapped field by field, since it's untrusted. `tmdbProvider` is what the registry
+// hands out.
 
 /** The deadline for a details request: the throttle wait, the response, and its body. */
 export const TMDB_DETAILS_TIMEOUT_MS = 10_000;
+
+/** The deadline for a search, its results' subtitles included. */
+export const TMDB_SEARCH_TIMEOUT_MS = 5_000;
+
+/** How many of a search's results are kept. */
+const RESULTS_KEPT = 10;
+
+/** How many names a subtitle holds. */
+const SUBTITLE_NAMES = 2;
 
 /** How many people in a title's cast are kept, by TMDB's billing order. */
 const CAST_KEPT = 10;
@@ -31,9 +43,12 @@ const POSTER_PATH = /^\/[A-Za-z0-9_-]+\.[A-Za-z0-9]+$/;
 
 type TitleSource = "tmdb_movie" | "tmdb_tv";
 
-const KINDS: Record<TitleSource, { path: string; append: string; type: ProviderTitleType }> = {
-  tmdb_movie: { path: "movie", append: "credits", type: "film" },
-  tmdb_tv: { path: "tv", append: "aggregate_credits", type: "tv" },
+const KINDS: Record<
+  TitleSource,
+  { path: string; append: string; type: ProviderTitleType; subtitleRole: CreditRole }
+> = {
+  tmdb_movie: { path: "movie", append: "credits", type: "film", subtitleRole: "director" },
+  tmdb_tv: { path: "tv", append: "aggregate_credits", type: "tv", subtitleRole: "creator" },
 };
 
 /**
@@ -184,6 +199,103 @@ function isTitleSource(source: ExternalIdSource): source is TitleSource {
   return Object.hasOwn(KINDS, source);
 }
 
+/** The bearer token, or a `ProviderError` when it isn't set, so nothing is sent without it. */
+function readToken(): string {
+  const token = tmdbConfig().readToken;
+  if (!token) throw new ProviderError("TMDB", null, "TMDB_READ_TOKEN isn't set");
+  return token;
+}
+
+/** A search result before its subtitle, which comes from the title's details. */
+export type TmdbSearchResult = Omit<ProviderResult, "subtitle">;
+
+/**
+ * Maps a search body to its first `RESULTS_KEPT` usable results, in TMDB's order: each with a
+ * TMDB id and a title Synapse can store, and each id once. Throws `ProviderError` when the body
+ * has no `results` array.
+ */
+export function mapTmdbSearch(source: TitleSource, body: unknown): TmdbSearchResult[] {
+  if (!isObject(body) || !Array.isArray(body.results)) {
+    throw new ProviderError("TMDB", 200, `TMDB's ${source} search has no results array`);
+  }
+  const film = source === "tmdb_movie";
+  const results = new Map<string, TmdbSearchResult>();
+  for (const result of objects(body.results)) {
+    if (results.size === RESULTS_KEPT) break;
+    const externalId = typeof result.id === "number" ? String(result.id) : "";
+    const title = providerTitle(film ? result.title : result.name);
+    if (!TMDB_ID.test(externalId) || title === null || results.has(externalId)) continue;
+    results.set(externalId, {
+      source,
+      externalId,
+      type: KINDS[source].type,
+      title,
+      year: yearFromDate(film ? result.release_date : result.first_air_date),
+    });
+  }
+  return [...results.values()];
+}
+
+/** A film's directors or a series's creators, at most two, or null when it has none. */
+function subtitleOf(source: TitleSource, details: TitleDetails): string | null {
+  const role = KINDS[source].subtitleRole;
+  const names = details.metadata.credits
+    .filter((credit) => credit.roles.includes(role))
+    .slice(0, SUBTITLE_NAMES)
+    .map((credit) => credit.name);
+  return names.length > 0 ? names.join(", ") : null;
+}
+
+/**
+ * Searches TMDB's films or series, and gives each result its subtitle from the title's details,
+ * through the throttle and the cache. The subtitles share the search's 5-second deadline: one
+ * still waiting then is aborted and left null, as is one whose details fail. Rejects as
+ * `providerFetch` does for the search itself, with the caller's abort reason when `signal`
+ * aborts, and with `ProviderError` when `TMDB_READ_TOKEN` isn't set.
+ */
+export async function tmdbSearch(
+  source: ExternalIdSource,
+  query: string,
+  signal: AbortSignal,
+): Promise<ProviderResult[]> {
+  if (!isTitleSource(source)) throw new Error(`TMDB has no title search for ${source}`);
+  const token = readToken();
+  const { apiUrl } = tmdbConfig();
+  // Started with the search, so the subtitles get only what the search leaves of its 5 seconds.
+  const deadline = new AbortController();
+  const timer = setTimeout(() => deadline.abort(), TMDB_SEARCH_TIMEOUT_MS);
+
+  try {
+    // The search keeps the caller's signal and its own deadline, so a slow search is
+    // `ProviderUnavailable` rather than an abort.
+    const body = await providerFetch(
+      `${apiUrl}/3/search/${KINDS[source].path}?${new URLSearchParams({ query })}`,
+      {
+        provider: "TMDB",
+        signal,
+        timeoutMs: TMDB_SEARCH_TIMEOUT_MS,
+        headers: { Authorization: `Bearer ${token}` },
+      },
+    );
+    const results = mapTmdbSearch(source, body);
+    signal.throwIfAborted();
+
+    const subtitleSignal = AbortSignal.any([signal, deadline.signal]);
+    const subtitles = await Promise.all(
+      results.map((result) =>
+        tmdbDetails(source, result.externalId, { signal: subtitleSignal }).then(
+          (details) => subtitleOf(source, details),
+          () => null,
+        ),
+      ),
+    );
+    signal.throwIfAborted();
+    return results.map((result, index) => ({ ...result, subtitle: subtitles[index] }));
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 /**
  * A film's or series's details, from the cache unless `fresh` is set, which fetches them and
  * replaces the entry. Rejects as `providerFetch` does, with `ProviderRecordUnusable` for a
@@ -196,8 +308,8 @@ export async function tmdbDetails(
 ): Promise<TitleDetails> {
   if (!isTitleSource(source)) throw new Error(`TMDB has no title details for ${source}`);
   if (!TMDB_ID.test(externalId)) throw new Error(`Not a TMDB id: ${JSON.stringify(externalId)}`);
+  const token = readToken();
   const config = tmdbConfig();
-  if (!config.readToken) throw new ProviderError("TMDB", null, "TMDB_READ_TOKEN isn't set");
   if (!options.fresh) {
     const cached = getCachedDetails(source, externalId);
     if (cached) return cached;
@@ -209,7 +321,7 @@ export async function tmdbDetails(
     provider: "TMDB",
     signal: options.signal,
     timeoutMs: TMDB_DETAILS_TIMEOUT_MS,
-    headers: { Authorization: `Bearer ${config.readToken}` },
+    headers: { Authorization: `Bearer ${token}` },
   });
   const details = mapTmdbDetails(source, externalId, body, {
     imageUrl: config.imageUrl,
@@ -218,3 +330,12 @@ export async function tmdbDetails(
   cacheDetails(details);
   return details;
 }
+
+/** TMDB, as the registry hands it out. */
+export const tmdbProvider: MetadataProvider = {
+  name: "TMDB",
+  sources: ["tmdb_movie", "tmdb_tv"],
+  configured: () => tmdbConfig().readToken !== null,
+  search: tmdbSearch,
+  details: tmdbDetails,
+};

@@ -1,7 +1,8 @@
-// TMDB's details (#7, TMDB): the request, and the mapper from its untrusted body to what the add
-// path stores. The fixtures were recorded from TMDB on 2026-12-21 (Inception, 27205; Breaking
-// Bad, 1396), with `append_to_response`, and trimmed to 12 cast and a few crew of each kind.
-// `fetch` is stubbed, so no request leaves the test.
+// TMDB (#7, TMDB): the details and the search, each a request and a mapper from its untrusted body.
+// The details fixtures were recorded from TMDB on 2026-12-21 (Inception, 27205; Breaking Bad,
+// 1396), with `append_to_response`, and trimmed to 12 cast and a few crew of each kind. The search
+// fixtures were recorded the same day ("inception", trimmed to five results; "breaking bad", all
+// five). `fetch` is stubbed, so no request leaves the test.
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -11,10 +12,13 @@ import {
   ProviderRecordUnusable,
   ProviderUnavailable,
 } from "@/lib/metadata/http";
-import { mapTmdbDetails, tmdbDetails } from "@/lib/metadata/tmdb";
+import { cacheDetails } from "@/lib/metadata/details-cache";
+import { mapTmdbDetails, mapTmdbSearch, tmdbDetails, tmdbSearch } from "@/lib/metadata/tmdb";
 import type { ExternalIdSource } from "@/lib/metadata/types";
 
 import movieFixture from "./fixtures/tmdb/movie-27205.json";
+import searchMovieFixture from "./fixtures/tmdb/search-movie-inception.json";
+import searchTvFixture from "./fixtures/tmdb/search-tv-breaking-bad.json";
 import tvFixture from "./fixtures/tmdb/tv-1396.json";
 
 const IMAGE_URL = "https://image.tmdb.org/t/p";
@@ -325,5 +329,299 @@ describe("tmdbDetails", () => {
     expect(fresh).not.toBe(first);
     expect(fetchMock).toHaveBeenCalledTimes(2);
     expect(await tmdbDetails("tmdb_movie", "27205", {})).toBe(fresh);
+  });
+});
+
+/** A search result as TMDB gives a film's, for the mapper's rules. */
+const found = (id: unknown, title: unknown, releaseDate: unknown = "2001-05-04") => ({
+  id,
+  title,
+  release_date: releaseDate,
+});
+
+/** What a film result maps to, for the rows whose titles and years are the defaults. */
+const film = (externalId: string, title: string, year: number | null = 2001) => ({
+  source: "tmdb_movie",
+  externalId,
+  type: "film",
+  title,
+  year,
+});
+
+describe("mapTmdbSearch", () => {
+  it.each([
+    {
+      label: "a film's results: the id as text, the title, and the year",
+      source: "tmdb_movie" as const,
+      body: searchMovieFixture,
+      expected: [
+        film("27205", "Inception", 2010),
+        film("64956", "Inception: The Cobol Job", 2010),
+        film("1359046", "Inception", 1980),
+        film("250845", "WWA The Inception", 2001),
+        film("613092", "The Crack: Inception", 2019),
+      ],
+    },
+    {
+      label: "a series's results, by its name and first air date",
+      source: "tmdb_tv" as const,
+      body: searchTvFixture,
+      expected: [
+        ["1396", "Breaking Bad", 2008],
+        ["232533", "Breaking Bad Fortune Teller", 2016],
+        ["337563", "Breaking Bad: Original Minisodes", 2009],
+        ["326283", "Breaking the Deal with My Hockey Bad Boy", 2025],
+        ["302540", "The Bad Guys: The Series", 2025],
+      ].map(([externalId, title, year]) => ({
+        source: "tmdb_tv",
+        externalId,
+        type: "tv",
+        title,
+        year,
+      })),
+    },
+    {
+      label: "only titles Synapse can store, trimmed with trim()",
+      source: "tmdb_movie" as const,
+      body: {
+        results: [
+          found(1, ""),
+          found(2, "   "),
+          found(3, "🎬".repeat(501)),
+          found(4, null),
+          found(5, ` ${"🎬".repeat(500)} `),
+        ],
+      },
+      expected: [film("5", "🎬".repeat(500))],
+    },
+    {
+      label: "no year for one out of range, 0, blank, or missing",
+      source: "tmdb_movie" as const,
+      body: {
+        results: [
+          found(1, "A", "2101-01-01"),
+          found(2, "B", "0000-01-01"),
+          found(3, "C", ""),
+          { id: 4, title: "D" },
+        ],
+      },
+      expected: [
+        film("1", "A", null),
+        film("2", "B", null),
+        film("3", "C", null),
+        film("4", "D", null),
+      ],
+    },
+    {
+      label: "the first 10 usable results, past unusable ids and a repeat",
+      source: "tmdb_movie" as const,
+      body: {
+        results: [
+          found("7", "A string id"),
+          found(0, "Zero"),
+          found(1.5, "A fraction"),
+          found(12345678901, "Eleven digits"),
+          "not an object",
+          found(1, "One"),
+          found(1, "One again"),
+          ...Array.from({ length: 10 }, (_, index) => found(index + 2, `Film ${index + 2}`)),
+        ],
+      },
+      expected: [
+        film("1", "One"),
+        ...Array.from({ length: 9 }, (_, index) => film(String(index + 2), `Film ${index + 2}`)),
+      ],
+    },
+  ])("maps $label", ({ source, body, expected }) => {
+    expect(mapTmdbSearch(source, body)).toEqual(expected);
+  });
+
+  it.each([
+    { label: "a null body", body: null },
+    { label: "an array", body: [] },
+    { label: "no results", body: {} },
+    { label: "results that aren't an array", body: { results: {} } },
+  ])("refuses $label with ProviderError", ({ body }) => {
+    expect(() => mapTmdbSearch("tmdb_movie", body)).toThrow(ProviderError);
+  });
+});
+
+type Handler = (init: RequestInit | undefined) => Response | Promise<Response>;
+
+/** Answers each request by its path, and anything else with a 404. */
+function serve(routes: Record<string, Handler>) {
+  fetchMock.mockImplementation(async (input, init) => {
+    const handler = routes[new URL(String(input)).pathname];
+    return handler ? handler(init) : new Response("{}", { status: 404 });
+  });
+}
+
+/** A request that never answers, until its signal aborts. */
+const held: Handler = (init) =>
+  new Promise((_resolve, reject) => {
+    init?.signal?.addEventListener("abort", () => reject(init.signal!.reason), { once: true });
+  });
+
+/** A film's details with these directors. */
+const directed =
+  (...names: string[]): Handler =>
+  () =>
+    Response.json({
+      title: "A film",
+      credits: { crew: names.map((name, index) => ({ id: 900 + index, name, job: "Director" })) },
+    });
+
+/** The paths each request was sent to, in order. */
+const sentPaths = () => fetchMock.mock.calls.map(([input]) => new URL(String(input)).pathname);
+
+const subtitles = (results: { externalId: string; subtitle: string | null }[]) =>
+  Object.fromEntries(results.map(({ externalId, subtitle }) => [externalId, subtitle]));
+
+describe("tmdbSearch", () => {
+  it("searches with the query and the token, and gives each result its directors or creator", async () => {
+    serve({
+      "/3/search/movie": () => Response.json(searchMovieFixture),
+      "/3/movie/27205": () => Response.json(movieFixture),
+      "/3/movie/64956": directed("First", "Second", "Third"),
+      "/3/movie/1359046": directed(),
+      "/3/movie/250845": directed(" One "),
+      "/3/movie/613092": directed(),
+      "/3/search/tv": () => Response.json(searchTvFixture),
+      "/3/tv/1396": () => Response.json(tvFixture),
+    });
+
+    const films = await tmdbSearch("tmdb_movie", "inception & co", new AbortController().signal);
+    const [url, init] = fetchMock.mock.calls[0];
+    expect(String(url)).toBe("https://api.themoviedb.org/3/search/movie?query=inception+%26+co");
+    expect(new Headers(init?.headers).get("Authorization")).toBe("Bearer test-token");
+    expect(films[0]).toEqual({
+      ...film("27205", "Inception", 2010),
+      subtitle: "Christopher Nolan",
+    });
+    expect(subtitles(films)).toEqual({
+      "27205": "Christopher Nolan",
+      "64956": "First, Second",
+      "1359046": null,
+      "250845": "One",
+      "613092": null,
+    });
+
+    const series = await tmdbSearch("tmdb_tv", "breaking bad", new AbortController().signal);
+    expect(subtitles(series)).toMatchObject({ "1396": "Vince Gilligan", "232533": null });
+  });
+
+  it("leaves a subtitle still waiting at 5 seconds null, and answers then", async () => {
+    vi.useFakeTimers();
+    let waiting: AbortSignal | undefined;
+    serve({
+      "/3/search/movie": () => Response.json(searchMovieFixture),
+      "/3/movie/27205": (init) => {
+        waiting = init?.signal ?? undefined;
+        return held(init);
+      },
+      "/3/movie/64956": directed("Kept"),
+    });
+    let settled = false;
+    const outcome = tmdbSearch("tmdb_movie", "inception", new AbortController().signal).finally(
+      () => (settled = true),
+    );
+
+    await vi.advanceTimersByTimeAsync(4_999);
+    expect(settled).toBe(false);
+    await vi.advanceTimersByTimeAsync(1);
+    const results = await outcome;
+    expect(waiting?.aborted).toBe(true);
+    expect(subtitles(results)).toMatchObject({ "27205": null, "64956": "Kept" });
+    expect(results).toHaveLength(5);
+  });
+
+  it("leaves only a failed details request's subtitle null", async () => {
+    serve({
+      "/3/search/movie": () => Response.json(searchMovieFixture),
+      "/3/movie/27205": () => new Response("{}", { status: 404 }),
+      "/3/movie/64956": () => new Response("{}", { status: 503 }),
+      "/3/movie/1359046": () => Response.json({ title: " " }),
+      "/3/movie/250845": directed("Kept"),
+    });
+
+    const results = await tmdbSearch("tmdb_movie", "inception", new AbortController().signal);
+
+    expect(subtitles(results)).toMatchObject({
+      "27205": null,
+      "64956": null,
+      "1359046": null,
+      "250845": "Kept",
+    });
+  });
+
+  it("rejects with ProviderUnavailable when the search takes over 5 seconds", async () => {
+    vi.useFakeTimers();
+    serve({ "/3/search/movie": held });
+    const outcome = tmdbSearch("tmdb_movie", "inception", new AbortController().signal).catch(
+      (error: unknown) => error,
+    );
+
+    await vi.advanceTimersByTimeAsync(5_000);
+
+    expect(await outcome).toBeInstanceOf(ProviderUnavailable);
+    expect(sentPaths()).toEqual(["/3/search/movie"]);
+  });
+
+  it("rejects with the caller's abort during the search, sending no details request", async () => {
+    vi.useFakeTimers();
+    serve({ "/3/search/movie": held });
+    const cancel = new AbortController();
+    const outcome = tmdbSearch("tmdb_movie", "inception", cancel.signal).catch(
+      (error: unknown) => error,
+    );
+    await vi.advanceTimersByTimeAsync(10);
+
+    cancel.abort();
+
+    expect(await outcome).toMatchObject({ name: "AbortError" });
+    await vi.advanceTimersByTimeAsync(1_000);
+    expect(sentPaths()).toEqual(["/3/search/movie"]);
+  });
+
+  it("rejects with the caller's abort during the subtitles, sending no more of them", async () => {
+    vi.useFakeTimers();
+    serve({
+      "/3/search/movie": () => Response.json(searchMovieFixture),
+      "/3/movie/27205": held,
+    });
+    const cancel = new AbortController();
+    const outcome = tmdbSearch("tmdb_movie", "inception", cancel.signal).catch(
+      (error: unknown) => error,
+    );
+    // The search takes the first slot, and the first details request the next, 50 ms later.
+    await vi.advanceTimersByTimeAsync(60);
+    expect(sentPaths()).toEqual(["/3/search/movie", "/3/movie/27205"]);
+
+    cancel.abort();
+
+    expect(await outcome).toMatchObject({ name: "AbortError" });
+    await vi.advanceTimersByTimeAsync(1_000);
+    expect(sentPaths()).toHaveLength(2);
+  });
+
+  it("takes a subtitle from the details cache without a request", async () => {
+    cacheDetails(mapMovie());
+    serve({ "/3/search/movie": () => Response.json(searchMovieFixture) });
+
+    const results = await tmdbSearch("tmdb_movie", "inception", new AbortController().signal);
+
+    expect(subtitles(results)).toMatchObject({ "27205": "Christopher Nolan" });
+    expect(sentPaths()).not.toContain("/3/movie/27205");
+  });
+
+  it("refuses without a token, sending nothing", async () => {
+    vi.stubEnv("TMDB_READ_TOKEN", "");
+
+    const error = await tmdbSearch("tmdb_movie", "inception", new AbortController().signal).catch(
+      (e: unknown) => e,
+    );
+
+    expect(error).toBeInstanceOf(ProviderError);
+    expect(fetchMock).not.toHaveBeenCalled();
   });
 });
