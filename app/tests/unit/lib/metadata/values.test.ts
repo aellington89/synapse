@@ -10,6 +10,8 @@ describe("providerTitle", () => {
     { value: "  Inception ", expected: "Inception" },
     { value: "\u00a0Cyberpunk\u00a0", expected: "Cyberpunk" },
     { value: "🎬".repeat(500), expected: "🎬".repeat(500) },
+    { value: "Inception\ud800", expected: "Inception\ufffd" },
+    { value: "\udc00 Inception", expected: "\ufffd Inception" },
   ])("keeps $value as $expected", ({ value, expected }) => {
     expect(providerTitle(value)).toBe(expected);
   });

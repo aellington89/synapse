@@ -9,11 +9,12 @@ import { MAX_YEAR, MIN_YEAR } from "@/lib/year";
  * A title or name, trimmed with JS `trim()`, as `createNode` trims (it strips a no-break space
  * that Postgres's `\s` lets through). Null when it isn't text, is blank, is over
  * `MAX_TITLE_LENGTH` code points, or holds a NUL, which neither `text` nor `jsonb` can store, so
- * one credit's name would otherwise fail the whole add.
+ * one credit's name would otherwise fail the whole add. A lone surrogate becomes U+FFFD, as
+ * node-postgres writes one to `text`: `jsonb` refuses it, and would fail the add the same way.
  */
 export function providerTitle(value: unknown): string | null {
   if (typeof value !== "string" || value.includes("\u0000")) return null;
-  const title = value.trim();
+  const title = value.toWellFormed().trim();
   if (title === "" || [...title].length > MAX_TITLE_LENGTH) return null;
   return title;
 }
