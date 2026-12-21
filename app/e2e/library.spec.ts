@@ -76,18 +76,19 @@ test("Back from a node added from the Library shows the Library with it (AC6)", 
   await expect(row(page, "Titles", title)).toContainText("1972");
 });
 
-test("the header has Library and Add, marks the current page, and each answers 200 (AC7)", async ({
+test("the header has Library, Add, and About, marks the current page, and each answers 200 (AC7)", async ({
   page,
 }) => {
   const header = page.getByRole("banner");
   const library = header.getByRole("link", { name: "Library" });
   const add = header.getByRole("link", { name: "Add" });
+  const about = header.getByRole("link", { name: "About" });
   await page.goto("/library");
 
-  await expect(header.getByRole("link")).toHaveText(["Library", "Add"]);
+  await expect(header.getByRole("link")).toHaveText(["Library", "Add", "About"]);
   await expect(library).toHaveAttribute("aria-current", "page");
   await expect(add).not.toHaveAttribute("aria-current");
-  for (const link of [library, add]) {
+  for (const link of [library, add, about]) {
     const href = await link.getAttribute("href");
     expect((await page.request.get(href!)).status()).toBe(200);
   }

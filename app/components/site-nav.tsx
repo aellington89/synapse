@@ -8,6 +8,7 @@ import { usePathname } from "next/navigation";
 const LINKS = [
   { href: "/library", label: "Library" },
   { href: "/add", label: "Add" },
+  { href: "/about", label: "About" },
 ] as const;
 
 /** The header's links. The current page's has `aria-current="page"`. */
