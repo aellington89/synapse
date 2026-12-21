@@ -49,8 +49,9 @@ Layout of `app/`, the only Node package (run npm commands there, or with `npm --
   string, which holds the search. A provider's body is `unknown`, mapped field by field:
   `values.ts` holds the rules a provider's title and year follow (those a title added by hand
   does), and a details record whose title breaks them is `ProviderRecordUnusable`. `tmdb.ts`
-  maps TMDB, and `details-cache.ts` keeps a title's details for an hour, on `globalThis`. Its
-  tests' fixtures are recorded from TMDB and trimmed (`tests/unit/lib/metadata/fixtures/`).
+  maps TMDB, and `details-cache.ts` keeps a title's details for an hour, on `globalThis`.
+  `tmdb.ts`'s tests use fixtures recorded from TMDB and trimmed
+  (`tests/unit/lib/metadata/fixtures/`).
 - `drizzle/`: `schema.ts`, and the migrations `npm run db:generate` writes from it into
   `drizzle/migrations/`. Migrations are forward-only. What drizzle-kit can't model, such as an
   extension or a trigger, goes in a custom migration (`npm run db:generate -- --custom

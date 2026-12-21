@@ -27,7 +27,10 @@ function keyOf(source: ExternalIdSource, externalId: string): string {
   return `${source}:${externalId}`;
 }
 
-/** The cached details for a title, or undefined when there are none or they've expired. */
+/**
+ * The cached details for a title, or undefined when there are none or they've expired. It's the
+ * cached object itself, so a caller must copy it before changing it.
+ */
 export function getCachedDetails(
   source: ExternalIdSource,
   externalId: string,
