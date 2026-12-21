@@ -27,6 +27,12 @@ export class ProviderUnavailable extends ProviderError {}
 /** A 404: the provider has no such record. */
 export class ProviderNotFound extends ProviderError {}
 
+/**
+ * A record Synapse can't store: its title is blank or too long once trimmed, or its body isn't
+ * an object. The add action answers it with "TMDB's record for this title can't be added".
+ */
+export class ProviderRecordUnusable extends ProviderError {}
+
 export type ProviderFetchOptions = {
   provider: ProviderName;
   /** The caller's cancel. Its abort rejects with its own reason, unmapped. */

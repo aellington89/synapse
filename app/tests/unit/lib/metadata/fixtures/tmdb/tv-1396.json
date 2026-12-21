@@ -1,0 +1,356 @@
+{
+  "adult": false,
+  "backdrop_path": "/tsRy63Mu5cu8etL1X7ZLyf7UP1M.jpg",
+  "created_by": [
+    {
+      "id": 66633,
+      "credit_id": "52542286760ee31328001a7b",
+      "name": "Vince Gilligan",
+      "original_name": "Vince Gilligan",
+      "gender": 2,
+      "profile_path": "/wJIxATESjzsjSgvRhVavOmdamXc.jpg"
+    }
+  ],
+  "episode_run_time": [],
+  "first_air_date": "2008-01-20",
+  "genres": [
+    {
+      "id": 18,
+      "name": "Drama"
+    },
+    {
+      "id": 80,
+      "name": "Crime"
+    }
+  ],
+  "homepage": "https://www.sonypictures.com/tv/breakingbad",
+  "id": 1396,
+  "in_production": false,
+  "languages": ["en", "de", "es"],
+  "last_air_date": "2013-09-29",
+  "name": "Breaking Bad",
+  "number_of_episodes": 62,
+  "number_of_seasons": 5,
+  "origin_country": ["US"],
+  "original_language": "en",
+  "original_name": "Breaking Bad",
+  "overview": "Walter White, a New Mexico chemistry teacher, is diagnosed with Stage III cancer and given a prognosis of only two years left to live. He becomes filled with a sense of fearlessness and an unrelenting desire to secure his family's financial future at any cost as he enters the dangerous world of drugs and crime.",
+  "popularity": 134.5608,
+  "poster_path": "/anFx9aTOOYqgS3v7x3R84Kz67ly.jpg",
+  "softcore": false,
+  "status": "Ended",
+  "tagline": "Change the equation.",
+  "type": "Scripted",
+  "vote_average": 8.962,
+  "vote_count": 19368,
+  "aggregate_credits": {
+    "cast": [
+      {
+        "adult": false,
+        "gender": 2,
+        "id": 17419,
+        "known_for_department": "Acting",
+        "name": "Bryan Cranston",
+        "original_name": "Bryan Cranston",
+        "popularity": 4.4558,
+        "profile_path": "/kNyTXGkiSP8W4Gs60hF7UoxZnWN.jpg",
+        "total_episode_count": 62,
+        "order": 0,
+        "roles": [
+          {
+            "credit_id": "52542282760ee313280017f9",
+            "character": "Walter White",
+            "episode_count": 62
+          }
+        ]
+      },
+      {
+        "adult": false,
+        "gender": 2,
+        "id": 84497,
+        "known_for_department": "Acting",
+        "name": "Aaron Paul",
+        "original_name": "Aaron Paul",
+        "popularity": 3.2692,
+        "profile_path": "/8Ac9uuoYwZoYVAIJfRLzzLsGGJn.jpg",
+        "total_episode_count": 62,
+        "order": 1,
+        "roles": [
+          {
+            "credit_id": "52542282760ee31328001845",
+            "character": "Jesse Pinkman",
+            "episode_count": 62
+          }
+        ]
+      },
+      {
+        "adult": false,
+        "gender": 1,
+        "id": 134531,
+        "known_for_department": "Acting",
+        "name": "Anna Gunn",
+        "original_name": "Anna Gunn",
+        "popularity": 3.0818,
+        "profile_path": "/hpLIVwBH8VpxWBBCImHspVae9yP.jpg",
+        "total_episode_count": 62,
+        "order": 2,
+        "roles": [
+          {
+            "credit_id": "52542282760ee3132800181b",
+            "character": "Skyler White",
+            "episode_count": 62
+          }
+        ]
+      },
+      {
+        "adult": false,
+        "gender": 2,
+        "id": 209674,
+        "known_for_department": "Acting",
+        "name": "RJ Mitte",
+        "original_name": "RJ Mitte",
+        "popularity": 2.1665,
+        "profile_path": "/sNPA92ZrssYhlaB1UA2pWcLD9db.jpg",
+        "total_episode_count": 62,
+        "order": 3,
+        "roles": [
+          {
+            "credit_id": "52542284760ee313280018a9",
+            "character": "Walter White Jr.",
+            "episode_count": 62
+          }
+        ]
+      },
+      {
+        "adult": false,
+        "gender": 2,
+        "id": 14329,
+        "known_for_department": "Acting",
+        "name": "Dean Norris",
+        "original_name": "Dean Norris",
+        "popularity": 3.7404,
+        "profile_path": "/mKRrEbsxAX3ro700HsViFArRM7l.jpg",
+        "total_episode_count": 62,
+        "order": 4,
+        "roles": [
+          {
+            "credit_id": "52542283760ee3132800187b",
+            "character": "Hank Schrader",
+            "episode_count": 62
+          }
+        ]
+      },
+      {
+        "adult": false,
+        "gender": 1,
+        "id": 1217934,
+        "known_for_department": "Acting",
+        "name": "Betsy Brandt",
+        "original_name": "Betsy Brandt",
+        "popularity": 1.2966,
+        "profile_path": "/xAnuzyjdMbQq9L1c4JNwXL52Wm4.jpg",
+        "total_episode_count": 62,
+        "order": 5,
+        "roles": [
+          {
+            "credit_id": "52542283760ee31328001891",
+            "character": "Marie Schrader",
+            "episode_count": 62
+          }
+        ]
+      },
+      {
+        "adult": false,
+        "gender": 2,
+        "id": 59410,
+        "known_for_department": "Acting",
+        "name": "Bob Odenkirk",
+        "original_name": "Bob Odenkirk",
+        "popularity": 3.5048,
+        "profile_path": "/rF0Lb6SBhGSTvjRffmlKRSeI3jE.jpg",
+        "total_episode_count": 43,
+        "order": 7,
+        "roles": [
+          {
+            "credit_id": "5271b180760ee35afc09bb8d",
+            "character": "Saul Goodman",
+            "episode_count": 43
+          }
+        ]
+      },
+      {
+        "adult": false,
+        "gender": 2,
+        "id": 783,
+        "known_for_department": "Acting",
+        "name": "Jonathan Banks",
+        "original_name": "Jonathan Banks",
+        "popularity": 3.6477,
+        "profile_path": "/lIZZPQLEstz7DkETN4Q9fHp7jjV.jpg",
+        "total_episode_count": 36,
+        "order": 9,
+        "roles": [
+          {
+            "credit_id": "5271b1e6760ee35af60941ad",
+            "character": "Mike Ehrmantraut",
+            "episode_count": 36
+          }
+        ]
+      },
+      {
+        "adult": false,
+        "gender": 2,
+        "id": 61535,
+        "known_for_department": "Acting",
+        "name": "Steven Michael Quezada",
+        "original_name": "Steven Michael Quezada",
+        "popularity": 0.9106,
+        "profile_path": "/pVYrDkwI6GWvCNL2kJhpDJfBFyd.jpg",
+        "total_episode_count": 33,
+        "order": 8,
+        "roles": [
+          {
+            "credit_id": "5271b489760ee35b3e0881a7",
+            "character": "Steven Gomez",
+            "episode_count": 33
+          }
+        ]
+      },
+      {
+        "adult": false,
+        "gender": 2,
+        "id": 4808,
+        "known_for_department": "Acting",
+        "name": "Giancarlo Esposito",
+        "original_name": "Giancarlo Esposito",
+        "popularity": 4.2321,
+        "profile_path": "/MJOo4QZgMAb3y8QzOUDVFQusQZ.jpg",
+        "total_episode_count": 28,
+        "order": 6,
+        "roles": [
+          {
+            "credit_id": "5271b1a7760ee35afc09c4e5",
+            "character": "Gustavo Fring",
+            "episode_count": 28
+          }
+        ]
+      },
+      {
+        "adult": false,
+        "gender": 2,
+        "id": 82945,
+        "known_for_department": "Acting",
+        "name": "Charles Baker",
+        "original_name": "Charles Baker",
+        "popularity": 1.3504,
+        "profile_path": "/l2plWtvYRcLX4CXf8azXIyANq.jpg",
+        "total_episode_count": 15,
+        "order": 656,
+        "roles": [
+          {
+            "credit_id": "52744007760ee356f6076365",
+            "character": "Skinny Pete",
+            "episode_count": 15
+          }
+        ]
+      },
+      {
+        "adult": false,
+        "gender": 2,
+        "id": 20379,
+        "known_for_department": "Acting",
+        "name": "Christopher Cousins",
+        "original_name": "Christopher Cousins",
+        "popularity": 1.6782,
+        "profile_path": "/9fmoeZLGbJfiYU6mIbrUkjF9wsR.jpg",
+        "total_episode_count": 13,
+        "order": 604,
+        "roles": [
+          {
+            "credit_id": "527504f6760ee347c912980c",
+            "character": "Ted Beneke",
+            "episode_count": 13
+          }
+        ]
+      }
+    ],
+    "crew": [
+      {
+        "adult": false,
+        "gender": 2,
+        "id": 1330079,
+        "known_for_department": "Art",
+        "name": "Bjarne Sletteland",
+        "original_name": "Bjarne Sletteland",
+        "popularity": 0.048,
+        "profile_path": null,
+        "department": "Art",
+        "total_episode_count": 55,
+        "jobs": [
+          {
+            "credit_id": "539980c8c3a3681d0700143a",
+            "job": "Art Direction",
+            "episode_count": 55
+          }
+        ]
+      },
+      {
+        "adult": false,
+        "gender": 2,
+        "id": 1494529,
+        "known_for_department": "Art",
+        "name": "Mark Hansen",
+        "original_name": "Mark Hansen",
+        "popularity": 0.2874,
+        "profile_path": null,
+        "department": "Art",
+        "total_episode_count": 55,
+        "jobs": [
+          {
+            "credit_id": "690e575cdc4f028746a0bd66",
+            "job": "Property Master",
+            "episode_count": 55
+          }
+        ]
+      },
+      {
+        "adult": false,
+        "gender": 2,
+        "id": 12706,
+        "known_for_department": "Art",
+        "name": "Mark S. Freeborn",
+        "original_name": "Mark S. Freeborn",
+        "popularity": 0.2813,
+        "profile_path": null,
+        "department": "Art",
+        "total_episode_count": 42,
+        "jobs": [
+          {
+            "credit_id": "539980a1c3a3681d0d00148b",
+            "job": "Production Designer",
+            "episode_count": 42
+          }
+        ]
+      },
+      {
+        "adult": false,
+        "gender": 2,
+        "id": 1280070,
+        "known_for_department": "Sound",
+        "name": "Dave Porter",
+        "original_name": "Dave Porter",
+        "popularity": 0.5225,
+        "profile_path": "/flRW9QknVtU8HG7lLjMvflbhl2a.jpg",
+        "department": "Sound",
+        "total_episode_count": 62,
+        "jobs": [
+          {
+            "credit_id": "52b7008819c29559eb03dd72",
+            "job": "Original Music Composer",
+            "episode_count": 62
+          }
+        ]
+      }
+    ]
+  }
+}
