@@ -1,0 +1,217 @@
+// How a provider request is sent (#7, Requests): after its throttle slot, with the User-Agent and
+// a deadline, and with each failure mapped to the error the route and the action answer by (AC6).
+// `fetch` is stubbed and the timers are fake, so no request leaves the test.
+
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+import {
+  MAX_RESPONSE_BYTES,
+  ProviderError,
+  ProviderNotFound,
+  ProviderUnavailable,
+  providerFetch,
+} from "@/lib/metadata/http";
+
+const STATE_KEY = "__synapseMetadataThrottles";
+const SEARCH_URL = "https://api.themoviedb.org/3/search/movie?query=secret+search";
+
+const fetchMock = vi.fn<typeof fetch>();
+
+/** A fetch that answers only when its signal aborts, rejecting with the signal's reason. */
+function hangingFetch(): typeof fetch {
+  return (_input, init) =>
+    new Promise((_resolve, reject) => {
+      init?.signal?.addEventListener("abort", () => reject(init.signal!.reason), { once: true });
+    });
+}
+
+/** Sends a request and settles it, giving back its error, or its body when it succeeds. */
+function send(options: { signal?: AbortSignal; timeoutMs?: number } = {}) {
+  return providerFetch(SEARCH_URL, {
+    provider: "TMDB",
+    timeoutMs: options.timeoutMs ?? 5000,
+    signal: options.signal,
+    headers: { Authorization: "Bearer token" },
+  }).catch((error: unknown) => error);
+}
+
+beforeEach(() => {
+  vi.useFakeTimers();
+  delete (globalThis as Record<string, unknown>)[STATE_KEY];
+  fetchMock.mockReset();
+  vi.stubGlobal("fetch", fetchMock);
+});
+
+afterEach(() => {
+  vi.useRealTimers();
+  vi.unstubAllGlobals();
+  vi.unstubAllEnvs();
+});
+
+describe("providerFetch", () => {
+  it.each([
+    { status: 429, error: ProviderUnavailable },
+    { status: 500, error: ProviderUnavailable },
+    { status: 503, error: ProviderUnavailable },
+    { status: 404, error: ProviderNotFound },
+    { status: 401, error: ProviderError },
+  ])("answers a $status with $error.name", async ({ status, error }) => {
+    fetchMock.mockResolvedValue(new Response("<html>busy</html>", { status }));
+    const outcome = await send();
+    expect(outcome).toBeInstanceOf(error);
+    expect(outcome).toMatchObject({ name: error.name, provider: "TMDB", status });
+    if (error === ProviderError) expect(outcome).not.toBeInstanceOf(ProviderUnavailable);
+  });
+
+  it("returns the parsed body, sent with the User-Agent, Accept, and the caller's headers", async () => {
+    vi.stubEnv("METADATA_CONTACT", "owner@example.com");
+    fetchMock.mockResolvedValue(Response.json({ results: [] }));
+
+    expect(await send()).toEqual({ results: [] });
+    const [url, init] = fetchMock.mock.calls[0];
+    expect(url).toBe(SEARCH_URL);
+    const headers = new Headers(init?.headers);
+    expect(headers.get("User-Agent")).toBe("Synapse (+owner@example.com)");
+    expect(headers.get("Accept")).toBe("application/json");
+    expect(headers.get("Authorization")).toBe("Bearer token");
+  });
+
+  it.each([undefined, "  "])(
+    "sends the User-Agent Synapse when the contact is %j",
+    async (value) => {
+      vi.stubEnv("METADATA_CONTACT", value);
+      fetchMock.mockResolvedValue(Response.json({}));
+      await send();
+      expect(new Headers(fetchMock.mock.calls[0][1]?.headers).get("User-Agent")).toBe("Synapse");
+    },
+  );
+
+  it("answers a request that outlasts its deadline with ProviderUnavailable, and aborts it", async () => {
+    fetchMock.mockImplementation(hangingFetch());
+    const outcome = send({ timeoutMs: 5000 });
+    await vi.advanceTimersByTimeAsync(4999);
+    expect(fetchMock.mock.calls[0][1]?.signal?.aborted).toBe(false);
+    await vi.advanceTimersByTimeAsync(1);
+
+    const error = await outcome;
+    expect(error).toBeInstanceOf(ProviderUnavailable);
+    expect(error).toMatchObject({ status: null });
+    expect(fetchMock.mock.calls[0][1]?.signal?.aborted).toBe(true);
+  });
+
+  it("answers a body that stalls past its deadline with ProviderUnavailable", async () => {
+    fetchMock.mockImplementation(
+      async (_input, init) =>
+        new Response(
+          new ReadableStream({
+            start(controller) {
+              controller.enqueue(new TextEncoder().encode('{"results":'));
+              init?.signal?.addEventListener("abort", () => controller.error(init.signal!.reason));
+            },
+          }),
+        ),
+    );
+    const outcome = send({ timeoutMs: 5000 });
+    await vi.advanceTimersByTimeAsync(5000);
+    expect(await outcome).toMatchObject({ name: "ProviderUnavailable", status: null });
+  });
+
+  it("answers a request whose deadline passes in the queue with ProviderUnavailable, unsent", async () => {
+    fetchMock.mockImplementation(hangingFetch());
+    const first = send({ timeoutMs: 1000 });
+    const queued = send({ timeoutMs: 20 });
+    await vi.advanceTimersByTimeAsync(20);
+    expect(await queued).toMatchObject({ name: "ProviderUnavailable", status: null });
+    await vi.advanceTimersByTimeAsync(1000);
+    await first;
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it("answers a network failure with ProviderUnavailable", async () => {
+    fetchMock.mockRejectedValue(
+      new TypeError("fetch failed", { cause: new Error("ECONNREFUSED") }),
+    );
+    const error = await send();
+    expect(error).toBeInstanceOf(ProviderUnavailable);
+    expect(error).toMatchObject({ status: null });
+  });
+
+  it("passes the caller's abort through, in flight and in the queue, sending nothing queued", async () => {
+    fetchMock.mockImplementation(hangingFetch());
+    const inFlight = new AbortController();
+    const queued = new AbortController();
+    const first = send({ signal: inFlight.signal });
+    const second = send({ signal: queued.signal });
+    await vi.advanceTimersByTimeAsync(0);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+
+    inFlight.abort();
+    queued.abort();
+    expect(await first).toMatchObject({ name: "AbortError" });
+    expect(await second).toMatchObject({ name: "AbortError" });
+    await vi.advanceTimersByTimeAsync(100);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it("answers the caller's abort as itself when fetch fails another way, not as unavailable", async () => {
+    const caller = new AbortController();
+    fetchMock.mockImplementation(async () => {
+      caller.abort();
+      throw new TypeError("fetch failed", { cause: new Error("socket closed") });
+    });
+    expect(await send({ signal: caller.signal })).toMatchObject({ name: "AbortError" });
+  });
+
+  it("waits for each request's throttle slot: the second is sent 50 ms after the first", async () => {
+    fetchMock.mockImplementation(async () => Response.json({}));
+    void send();
+    void send();
+    await vi.advanceTimersByTimeAsync(49);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+
+  it("refuses a contact that can't be a header as a TypeError, sending nothing, not as unavailable", async () => {
+    vi.stubEnv("METADATA_CONTACT", "管理者 <me@example.com>");
+    fetchMock.mockResolvedValue(Response.json({}));
+    const error = await send();
+    expect(error).toBeInstanceOf(TypeError);
+    expect(error).not.toBeInstanceOf(ProviderError);
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("answers a body whose Content-Length is over the limit with ProviderError, unread", async () => {
+    const body = new ReadableStream({ pull: () => {} });
+    fetchMock.mockResolvedValue(
+      new Response(body, { headers: { "Content-Length": String(MAX_RESPONSE_BYTES + 1) } }),
+    );
+    const error = await send();
+    expect(error).toBeInstanceOf(ProviderError);
+    expect(error).not.toBeInstanceOf(ProviderUnavailable);
+  });
+
+  it("stops reading a body that streams past the limit, answering ProviderError", async () => {
+    const chunk = new Uint8Array(1024 * 1024);
+    let sent = 0;
+    const body = new ReadableStream<Uint8Array>({
+      pull(controller) {
+        sent += chunk.length;
+        controller.enqueue(chunk);
+      },
+    });
+    fetchMock.mockResolvedValue(new Response(body));
+    const error = await send();
+    expect(error).toBeInstanceOf(ProviderError);
+    expect(sent).toBeLessThanOrEqual(MAX_RESPONSE_BYTES + 2 * chunk.length);
+  });
+
+  it("answers a body that isn't JSON with ProviderError, naming the path but not the query", async () => {
+    fetchMock.mockResolvedValue(new Response("<html>ok</html>", { status: 200 }));
+    const error = await send();
+    expect(error).toBeInstanceOf(ProviderError);
+    expect(error).not.toBeInstanceOf(ProviderUnavailable);
+    expect((error as Error).message).toContain("/3/search/movie");
+    expect((error as Error).message).not.toContain("secret");
+  });
+});
