@@ -17,7 +17,7 @@ import { CREDIT_ROLES, type CreditRole } from "@/lib/graph/edge-types";
 /** The deadline for a details request: the throttle wait, the response, and its body. */
 export const TMDB_DETAILS_TIMEOUT_MS = 10_000;
 
-/** How many of a title's cast are kept, by TMDB's billing order. */
+/** How many people in a title's cast are kept, by TMDB's billing order. */
 const CAST_KEPT = 10;
 
 /**
@@ -36,9 +36,16 @@ const KINDS: Record<TitleSource, { path: string; append: string; type: ProviderT
   tmdb_tv: { path: "tv", append: "aggregate_credits", type: "tv" },
 };
 
-/** A film crew job and the role it's kept as. The Writing department is the writer. */
+/**
+ * A film crew job and the role it's kept as. Of the Writing department, only the screen credits
+ * are a writer: its source credits, such as `Novel`, `Characters`, and `Original Story`, aren't.
+ */
 const FILM_JOBS: Record<string, CreditRole> = {
   Director: "director",
+  Screenplay: "writer",
+  Writer: "writer",
+  Story: "writer",
+  Teleplay: "writer",
   "Original Music Composer": "composer",
   "Director of Photography": "cinematographer",
   Producer: "producer",
@@ -55,25 +62,42 @@ function objects(value: unknown): Json[] {
   return Array.isArray(value) ? value.filter(isObject) : [];
 }
 
-/** The first `CAST_KEPT` cast by `order`; TV's aggregate cast doesn't arrive sorted. */
+/** The cast by `order`, since TV's aggregate cast doesn't arrive sorted. */
 function billed(cast: Json[]): Json[] {
   const order = (member: Json) =>
     typeof member.order === "number" ? member.order : Number.POSITIVE_INFINITY;
-  return cast.toSorted((a, b) => order(a) - order(b)).slice(0, CAST_KEPT);
+  return cast.toSorted((a, b) => order(a) - order(b));
 }
 
 /** Gathers credits, one per person, in the order each was first seen. */
 class Credits {
   private readonly byId = new Map<string, { name: string; roles: Set<CreditRole> }>();
 
-  add(person: Json, role: CreditRole): void {
+  /** Whether the person is usable and didn't already have the role. */
+  add(person: Json, role: CreditRole): boolean {
     const id = person.id;
     const name = providerTitle(person.name);
-    if (typeof id !== "number" || !Number.isSafeInteger(id) || id < 1 || name === null) return;
+    if (typeof id !== "number" || !Number.isSafeInteger(id) || id < 1 || name === null) {
+      return false;
+    }
     const key = String(id);
     const credit = this.byId.get(key) ?? { name, roles: new Set<CreditRole>() };
+    if (credit.roles.has(role)) return false;
     credit.roles.add(role);
     this.byId.set(key, credit);
+    return true;
+  }
+
+  /**
+   * The first `CAST_KEPT` people in the cast, by billing order, as actors. An actor TMDB lists
+   * once per part counts once, and an unusable entry doesn't take a place.
+   */
+  addCast(cast: Json[]): void {
+    let kept = 0;
+    for (const member of billed(cast)) {
+      if (kept === CAST_KEPT) return;
+      if (this.add(member, "actor")) kept += 1;
+    }
   }
 
   list(): ProviderCredit[] {
@@ -90,15 +114,11 @@ function filmCredits(body: Json): ProviderCredit[] {
   const credits = new Credits();
   const block = isObject(body.credits) ? body.credits : {};
   for (const member of objects(block.crew)) {
-    const role =
-      typeof member.job === "string" && Object.hasOwn(FILM_JOBS, member.job)
-        ? FILM_JOBS[member.job]
-        : member.department === "Writing"
-          ? "writer"
-          : null;
-    if (role) credits.add(member, role);
+    if (typeof member.job === "string" && Object.hasOwn(FILM_JOBS, member.job)) {
+      credits.add(member, FILM_JOBS[member.job]);
+    }
   }
-  for (const member of billed(objects(block.cast))) credits.add(member, "actor");
+  credits.addCast(objects(block.cast));
   return credits.list();
 }
 
@@ -111,7 +131,7 @@ function tvCredits(body: Json): ProviderCredit[] {
       credits.add(member, "composer");
     }
   }
-  for (const member of billed(objects(block.cast))) credits.add(member, "actor");
+  credits.addCast(objects(block.cast));
   return credits.list();
 }
 

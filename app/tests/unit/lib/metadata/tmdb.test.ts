@@ -5,8 +5,13 @@
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { ProviderError, ProviderNotFound, ProviderRecordUnusable } from "@/lib/metadata/http";
-import { mapTmdbDetails, TMDB_DETAILS_TIMEOUT_MS, tmdbDetails } from "@/lib/metadata/tmdb";
+import {
+  ProviderError,
+  ProviderNotFound,
+  ProviderRecordUnusable,
+  ProviderUnavailable,
+} from "@/lib/metadata/http";
+import { mapTmdbDetails, tmdbDetails } from "@/lib/metadata/tmdb";
 import type { ExternalIdSource } from "@/lib/metadata/types";
 
 import movieFixture from "./fixtures/tmdb/movie-27205.json";
@@ -50,6 +55,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  vi.useRealTimers();
   vi.unstubAllGlobals();
   vi.unstubAllEnvs();
 });
@@ -105,6 +111,39 @@ describe("mapTmdbDetails", () => {
     const names = mapMovie(body).metadata.credits.map((credit) => credit.name);
     expect(names).toContain("Pete Postlethwaite");
     expect(names).not.toContain("Michael Caine");
+  });
+
+  it("takes the first 10 people in the cast, past a doubled or unusable entry", () => {
+    const body = movie();
+    const credits = body.credits as { cast: Record<string, unknown>[] };
+    credits.cast.unshift(
+      { ...credits.cast[0], character: "A second part" },
+      { id: "not a number", name: "Unusable", order: 0 },
+    );
+    const actors = mapMovie(body).metadata.credits.filter((credit) =>
+      credit.roles.includes("actor"),
+    );
+    expect(actors).toHaveLength(10);
+    expect(actors.map((credit) => credit.name)).toContain("Pete Postlethwaite");
+    expect(actors.map((credit) => credit.name)).not.toContain("Michael Caine");
+  });
+
+  it("keeps the Writing department's screen credits as writer, and none of its source credits", () => {
+    const body = movie();
+    const credits = body.credits as { crew: Record<string, unknown>[] };
+    credits.crew = ["Screenplay", "Story", "Teleplay", "Novel", "Characters", "Original Story"].map(
+      (job, index) => ({ id: 100 + index, name: job, department: "Writing", job }),
+    );
+    expect(
+      mapMovie(body).metadata.credits.filter((credit) => credit.roles.includes("writer")),
+    ).toEqual(
+      ["Screenplay", "Story", "Teleplay"].map((name, index) => ({
+        source: "tmdb_person",
+        externalId: String(100 + index),
+        name,
+        roles: ["writer"],
+      })),
+    );
   });
 
   it("maps a series's fields, its creator, its composer, and the first 10 cast by order", () => {
@@ -176,11 +215,15 @@ describe("mapTmdbDetails", () => {
         { id: 7, name: "  ", order: 3 },
         { id: 8, name: " Kept ", order: 4 },
         { id: 10, name: "A NUL\u0000", order: 5 },
+        { id: 11, name: "A lone surrogate\ud800", order: 6 },
         "not an object",
       ],
       crew: [{ id: 9, name: "No job" }, null],
     };
-    expect(mapMovie(body).metadata.credits).toEqual([actor("8", "Kept")]);
+    expect(mapMovie(body).metadata.credits).toEqual([
+      actor("8", "Kept"),
+      actor("11", "A lone surrogate\ufffd"),
+    ]);
     expect(mapMovie({ ...movie(), credits: undefined }).metadata.credits).toEqual([]);
     expect(
       mapMovie({ ...movie(), genres: [{ name: " " }, { name: "Drama" }, "x"] }).metadata.genres,
@@ -212,9 +255,25 @@ describe("tmdbDetails", () => {
       const [sent, init] = fetchMock.mock.calls[0];
       expect(sent).toBe(url);
       expect(new Headers(init?.headers).get("Authorization")).toBe("Bearer test-token");
-      expect(TMDB_DETAILS_TIMEOUT_MS).toBe(10_000);
     },
   );
+
+  it("gives up after 10 seconds with ProviderUnavailable", async () => {
+    vi.useFakeTimers();
+    fetchMock.mockImplementation(
+      (_input, init) =>
+        new Promise((_resolve, reject) => {
+          init?.signal?.addEventListener("abort", () => reject(init.signal!.reason), {
+            once: true,
+          });
+        }),
+    );
+    const outcome = tmdbDetails("tmdb_movie", "27205", {}).catch((error: unknown) => error);
+    await vi.advanceTimersByTimeAsync(9_999);
+    expect(fetchMock.mock.calls[0][1]?.signal?.aborted).toBe(false);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(await outcome).toBeInstanceOf(ProviderUnavailable);
+  });
 
   it("uses TMDB_IMAGE_URL for the cover URL", async () => {
     vi.stubEnv("TMDB_IMAGE_URL", "http://127.0.0.1:4010/images/");
