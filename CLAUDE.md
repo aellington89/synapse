@@ -46,7 +46,12 @@ Layout of `app/`, the only Node package (run npm commands there, or with `npm --
   JSON body, read up to `MAX_RESPONSE_BYTES`. A 429, a 5xx, the deadline, or a network failure
   is `ProviderUnavailable`, a 404 `ProviderNotFound`, and any other failure `ProviderError`,
   while the caller's abort passes through. Its messages give a URL's path, never its query
-  string, which holds the search.
+  string, which holds the search. A provider's body is `unknown`, mapped field by field:
+  `values.ts` holds the rules a provider's title and year follow (those a title added by hand
+  does), and a details record whose title breaks them is `ProviderRecordUnusable`. `tmdb.ts`
+  maps TMDB, and `details-cache.ts` keeps a title's details for an hour, on `globalThis`.
+  `tmdb.ts`'s tests use fixtures recorded from TMDB and trimmed
+  (`tests/unit/lib/metadata/fixtures/`).
 - `drizzle/`: `schema.ts`, and the migrations `npm run db:generate` writes from it into
   `drizzle/migrations/`. Migrations are forward-only. What drizzle-kit can't model, such as an
   extension or a trigger, goes in a custom migration (`npm run db:generate -- --custom
