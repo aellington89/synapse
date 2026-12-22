@@ -17,9 +17,8 @@ Layout of `app/`, the only Node package (run npm commands there, or with `npm --
   go in the `(app)` route group, which #44 gives its signed-in layout. There, `page.tsx`
   redirects `/` to `/library` until Atlas (#14) takes its place, `(app)/error.tsx` is the pages'
   error boundary, and each page reads through `loggedRead`, so the log names a failed read's
-  cause. `app/app/api/metadata/search/route.ts` searches a provider for the Add page. It logs a
-  `ProviderError` by its own `message`, since `reason` gives its cause's ("fetch failed"), and
-  tells a canceled request by `request.signal.aborted`: Next's abort isn't an `AbortError`.
+  cause. `app/app/api/metadata/search/route.ts` searches a provider for the Add page. It tells a
+  canceled request by `request.signal.aborted`: Next's abort isn't an `AbortError`.
 - `components/`: the app's components. `components/ui/` holds shadcn's copied components:
   add one with `npx shadcn add <name>`, then format it. If it imports `cn` from the `cn`
   package, import it from `@/lib/utils` instead. That's finance-stack's helper on `clsx` and
@@ -50,7 +49,8 @@ Layout of `app/`, the only Node package (run npm commands there, or with `npm --
   the JSON body, read up to `MAX_RESPONSE_BYTES`. A 429, a 5xx, the deadline, or a network failure
   is `ProviderUnavailable`, a 404 `ProviderNotFound`, and any other failure `ProviderError`, while
   the caller's abort passes through. Its messages give a URL's path, never its query string, which
-  holds the search. A provider's body is `unknown`, mapped field by field: `values.ts` holds the
+  holds the search. Log a failed search or add with `failureReason` there: `reason` gives a
+  `ProviderError`'s cause ("fetch failed"), not its own message. A provider's body is `unknown`, mapped field by field: `values.ts` holds the
   rules a provider's title and year follow (those a title added by hand does), and a details record
   whose title breaks them is `ProviderRecordUnusable`. `tmdb.ts` maps TMDB's details and search,
   whose results take their subtitles from the details within the search's 5-second deadline, and
