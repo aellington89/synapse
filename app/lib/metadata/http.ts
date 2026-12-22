@@ -1,3 +1,4 @@
+import { reason } from "@/lib/db/errors";
 import { metadataContact } from "@/lib/metadata/config";
 import { waitForSlot } from "@/lib/metadata/throttle";
 import type { ProviderName } from "@/lib/metadata/types";
@@ -153,7 +154,7 @@ export async function providerFetch(url: string, options: ProviderFetchOptions):
       throw new ProviderUnavailable(
         provider,
         null,
-        `${provider} is unreachable: ${error.cause.message}`,
+        `${provider} is unreachable: ${reason(error)}`,
         error,
       );
     }

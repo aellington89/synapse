@@ -136,6 +136,22 @@ describe("providerFetch", () => {
     expect(error).toMatchObject({ status: null });
   });
 
+  // A host with several addresses, like api.themoviedb.org, fails with an AggregateError whose own
+  // message is empty.
+  it("names each address's failure when a host with several can't be reached", async () => {
+    const refused = ["192.0.2.1:443", "192.0.2.2:443"].map(
+      (address) => new Error(`connect ECONNREFUSED ${address}`),
+    );
+    fetchMock.mockRejectedValue(
+      new TypeError("fetch failed", { cause: new AggregateError(refused) }),
+    );
+    const error = await send();
+    expect(error).toBeInstanceOf(ProviderUnavailable);
+    expect((error as Error).message).toBe(
+      "TMDB is unreachable: connect ECONNREFUSED 192.0.2.1:443; connect ECONNREFUSED 192.0.2.2:443",
+    );
+  });
+
   // fetch refuses a URL that holds credentials with a TypeError that quotes it, query and all.
   it("answers a URL fetch refuses with ProviderError, quoting neither its query nor password", async () => {
     fetchMock.mockRejectedValue(
