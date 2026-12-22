@@ -30,12 +30,49 @@ function createPool(): Pool {
 const pool = globalForDb.pool ?? createPool();
 globalForDb.pool = pool;
 
-export const db = drizzle(pool, { schema });
+// A transaction's queries run on a client of their own, so `db.transaction` passes these too.
+const options = { schema };
+
+export const db = drizzle(pool, options);
+
+// Drizzle's own `transaction()` on a pool never releases a client whose BEGIN failed, so ten of
+// those would leave the app without connections. And it returns one whose ROLLBACK failed (a
+// `query_timeout`, say) with the transaction still open: the next query would run inside it, look
+// saved, and be lost. So a failed transaction's connection is closed instead, which rolls it back,
+// and the pool opens another. A `tx`'s own `transaction()` is still Drizzle's savepoint.
+db.transaction = async (run, config) => {
+  const client = await pool.connect();
+  // The pool listens for an idle client's errors only, not for one it has handed out.
+  const onError = (error: Error) => console.error(`Postgres transaction: ${error.message}`);
+  client.on("error", onError);
+  let failed = true;
+  let first: { error: unknown } | undefined;
+  try {
+    const result = await drizzle(client, options).transaction(
+      (tx) =>
+        run(tx).catch((error: unknown) => {
+          first = { error };
+          throw error;
+        }),
+      config,
+    );
+    failed = false;
+    return result;
+  } catch (error) {
+    // When the ROLLBACK fails too, `error` is that failure, not what caused it. `first` is `run`'s
+    // error only, so when COMMIT fails and then its ROLLBACK does, the caller gets the ROLLBACK's.
+    // `onError` logs that the connection was lost, if it was, but not always why.
+    throw first ? first.error : error;
+  } finally {
+    client.off("error", onError);
+    client.release(failed);
+  }
+};
 
 /**
  * What a data function queries through: `db`, a transaction's `tx`, or the integration tests'
  * `drizzle(client, { schema })`. A data function takes one and never opens a transaction itself,
  * since on a `pg` Client Drizzle's `transaction()` would commit the test's own
- * (`drizzle-orm/node-postgres/session.js`). The action that needs one owns it.
+ * (`drizzle-orm/node-postgres/session.js`). The action or add path that needs one owns it.
  */
 export type DbHandle = PgDatabase<NodePgQueryResultHKT, typeof schema>;

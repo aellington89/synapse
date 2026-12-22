@@ -26,7 +26,8 @@ Layout of `app/`, the only Node package (run npm commands there, or with `npm --
   `tailwind-merge`, the packages #4's spec lists, so components carry over (ADR 0003).
 - `lib/`: shared code. `lib/utils.ts` has `cn`, and `lib/db/` is the Drizzle client, as
   `synapse_app` on `DATABASE_URL`. Use its `db` rather than a new `Pool`: its pool has the
-  `error` listener and the 5-second timeouts the health check relies on. `lib/db/errors.ts`
+  `error` listener and the 5-second timeouts the health check relies on, and its `transaction`
+  closes a failed transaction's connection, which Drizzle's own can lose. `lib/db/errors.ts`
   reads a failed query: `reason` for the log, `isUniqueViolation`, and `loggedRead` for a page.
   `lib/nodes/` holds the data functions, each taking a `DbHandle` (`db`, a transaction, or a
   test's client) first and never opening a transaction, so its integration test can roll it
@@ -55,7 +56,9 @@ Layout of `app/`, the only Node package (run npm commands there, or with `npm --
   the search's 5-second deadline, and `details-cache.ts` keeps a title's details for an hour, on
   `globalThis`. `registry.ts`'s `getProvider` is the one place a route or action finds a
   provider, so their tests can `vi.mock` it. `tmdb.ts`'s tests use fixtures recorded from TMDB
-  and trimmed (`tests/unit/lib/metadata/fixtures/`).
+  and trimmed (`tests/unit/lib/metadata/fixtures/`). `add-title.ts`'s `addTitleFromProvider` is
+  the one way a provider's title is added. It opens a transaction, unlike `lib/nodes/`, so its
+  tests run on `db`, never a rolled-back client, and delete their rows by `RUN`.
 - `public/`: static files, served from Synapse itself. `attribution/` holds the logos the
   providers' terms ask the About page to show.
 - `drizzle/`: `schema.ts`, and the migrations `npm run db:generate` writes from it into

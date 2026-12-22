@@ -1,7 +1,7 @@
-// Search's lookups (#7), as synapse_app, on a Drizzle handle over the case's own connection: the
-// nodes that already hold a result's external id (AC3's data), and the titles added by hand that
-// a result's title matches (AC5's data). Each case runs in a transaction that's rolled back,
-// which the functions never commit, since neither opens one.
+// The external-id functions (#7), as synapse_app, on a Drizzle handle over the case's own
+// connection: the nodes that already hold a result's external id (AC3's data), the titles added by
+// hand that a result's title matches (AC5's data), and the add path's insert (AC7's). Each case
+// runs in a transaction that's rolled back, which the functions never commit, since none opens one.
 
 import { randomUUID } from "node:crypto";
 
@@ -11,7 +11,11 @@ import { describe, expect, it } from "vitest";
 import * as schema from "@/drizzle/schema";
 import { externalIds } from "@/drizzle/schema";
 import type { DbHandle } from "@/lib/db";
-import { findByHandMatches, findNodesByExternalIds } from "@/lib/nodes/external-ids";
+import {
+  findByHandMatches,
+  findNodesByExternalIds,
+  insertExternalId,
+} from "@/lib/nodes/external-ids";
 import { createNode } from "@/lib/nodes/nodes";
 import { appRole, inRolledBackTransaction } from "@/tests/support/pg";
 
@@ -170,5 +174,31 @@ describe("findByHandMatches", () => {
         [` Stalker ${RUN} `, [match]],
       ]),
     );
+  });
+});
+
+describe("insertExternalId", () => {
+  it("stores the id, and says so (AC7)", async () => {
+    const { node, result, found } = await asApp(async (h) => {
+      const node = await createNode(h, { type: "film", title: `Perfect Blue ${RUN}`, year: 1997 });
+      const result = await insertExternalId(h, node.id, "tmdb_movie", id(1));
+      return { node, result, found: await findNodesByExternalIds(h, "tmdb_movie", [id(1)]) };
+    });
+
+    expect(result).toEqual({ inserted: true });
+    expect(found).toEqual(new Map([[id(1), node.id]]));
+  });
+
+  it("leaves a taken id with its node, without aborting the transaction (AC7)", async () => {
+    const { first, result, found } = await asApp(async (h) => {
+      const first = await createNode(h, { type: "film", title: `Memories ${RUN}`, year: 1995 });
+      const second = await createNode(h, { type: "film", title: `Memories ${RUN}`, year: 1995 });
+      await insertExternalId(h, first.id, "tmdb_movie", id(1));
+      const result = await insertExternalId(h, second.id, "tmdb_movie", id(1));
+      return { first, result, found: await findNodesByExternalIds(h, "tmdb_movie", [id(1)]) };
+    });
+
+    expect(result).toEqual({ inserted: false });
+    expect(found).toEqual(new Map([[id(1), first.id]]));
   });
 });
