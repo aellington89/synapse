@@ -26,7 +26,8 @@ Layout of `app/`, the only Node package (run npm commands there, or with `npm --
   `tailwind-merge`, the packages #4's spec lists, so components carry over (ADR 0003).
 - `lib/`: shared code. `lib/utils.ts` has `cn`, and `lib/db/` is the Drizzle client, as
   `synapse_app` on `DATABASE_URL`. Use its `db` rather than a new `Pool`: its pool has the
-  `error` listener and the 5-second timeouts the health check relies on. `lib/db/errors.ts`
+  `error` listener and the 5-second timeouts the health check relies on, and its `transaction`
+  closes a failed transaction's connection, which Drizzle's own can lose. `lib/db/errors.ts`
   reads a failed query: `reason` for the log, `isUniqueViolation`, and `loggedRead` for a page.
   `lib/nodes/` holds the data functions, each taking a `DbHandle` (`db`, a transaction, or a
   test's client) first and never opening a transaction, so its integration test can roll it

@@ -68,6 +68,6 @@ db.transaction = async (run, config) => {
  * What a data function queries through: `db`, a transaction's `tx`, or the integration tests'
  * `drizzle(client, { schema })`. A data function takes one and never opens a transaction itself,
  * since on a `pg` Client Drizzle's `transaction()` would commit the test's own
- * (`drizzle-orm/node-postgres/session.js`). The action that needs one owns it.
+ * (`drizzle-orm/node-postgres/session.js`). The action or add path that needs one owns it.
  */
 export type DbHandle = PgDatabase<NodePgQueryResultHKT, typeof schema>;
