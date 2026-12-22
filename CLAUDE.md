@@ -35,7 +35,9 @@ Layout of `app/`, the only Node package (run npm commands there, or with `npm --
   `validateEdge` checks every edge write except merge's (1.6). `lib/year.ts` is the one place a
   year is read or written as text: `parseYear` and `formatYear`, with N BCE stored as -N.
   `lib/validations/` holds the zod schemas that check what a form or a route sends, with an
-  authored message on every rule. `lib/actions/` holds the server actions: each checks its input
+  authored message on every rule. A limit the browser needs goes in a file of its own there, such
+  as `query-length.ts`, since importing it from beside a schema brings zod into the browser.
+  `lib/actions/` holds the server actions: each checks its input
   with `lib/validations/` before any query, answers a failure with an `ActionState`
   (`state.ts`), and logs why it failed: `reason`, or `failureReason` (`lib/metadata/http.ts`) where
   a provider is called. After its `try` (`redirect` throws), it calls `revalidatePath` for each page
