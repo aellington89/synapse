@@ -32,6 +32,38 @@ globalForDb.pool = pool;
 
 export const db = drizzle(pool, { schema });
 
+// Drizzle's own `transaction()` on a pool never releases a client whose BEGIN failed, so ten of
+// those would leave the app without connections. And it returns one whose ROLLBACK failed (a
+// `query_timeout`, say) with the transaction still open: the next query would run inside it, look
+// saved, and be lost. So a failed transaction's connection is closed instead, which rolls it back,
+// and the pool opens another. A `tx`'s own `transaction()` is still Drizzle's savepoint.
+db.transaction = async (run, config) => {
+  const client = await pool.connect();
+  // The pool listens for an idle client's errors only, not for one it has handed out.
+  const onError = (error: Error) => console.error(`Postgres transaction: ${error.message}`);
+  client.on("error", onError);
+  let failed = true;
+  let first: { error: unknown } | undefined;
+  try {
+    const result = await drizzle(client, { schema }).transaction(
+      (tx) =>
+        run(tx).catch((error: unknown) => {
+          first = { error };
+          throw error;
+        }),
+      config,
+    );
+    failed = false;
+    return result;
+  } catch (error) {
+    // When the ROLLBACK fails too, `error` is that failure, not what caused it.
+    throw first ? first.error : error;
+  } finally {
+    client.off("error", onError);
+    client.release(failed);
+  }
+};
+
 /**
  * What a data function queries through: `db`, a transaction's `tx`, or the integration tests'
  * `drizzle(client, { schema })`. A data function takes one and never opens a transaction itself,
