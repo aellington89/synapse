@@ -132,9 +132,12 @@ Gotchas:
 - React queues a second submit behind a pending `useActionState` action, and drops one queued
   behind a redirect, so a double-submit end-to-end case passes even without `disabled`: hold the
   POST open with `page.route` and assert the button disabled first (`app/e2e/add.spec.ts`).
-- `user-event` hangs under Vitest's fake timers, even with its `advanceTimers` option, so a
-  component case that needs them, such as a debounce, types and clicks with `fireEvent`
-  (`app/tests/unit/components/title-search.test.tsx`).
+- `user-event` hangs under Vitest's fake timers, even with its `advanceTimers` option, because
+  Testing Library advances them only when it finds a `jest` global. A component case that needs
+  them, such as a debounce, types and clicks with `fireEvent`
+  (`app/tests/unit/components/title-search.test.tsx`). One that needs `user-event`'s closer
+  imitation of a user sets `advanceTimers: vi.advanceTimersByTime` and also calls
+  `vi.stubGlobal("jest", { advanceTimersByTime: vi.advanceTimersByTime })`.
 
 ## Commands
 
