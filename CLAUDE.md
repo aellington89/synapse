@@ -55,7 +55,9 @@ Layout of `app/`, the only Node package (run npm commands there, or with `npm --
   the search's 5-second deadline, and `details-cache.ts` keeps a title's details for an hour, on
   `globalThis`. `registry.ts`'s `getProvider` is the one place a route or action finds a
   provider, so their tests can `vi.mock` it. `tmdb.ts`'s tests use fixtures recorded from TMDB
-  and trimmed (`tests/unit/lib/metadata/fixtures/`).
+  and trimmed (`tests/unit/lib/metadata/fixtures/`). `add-title.ts`'s `addTitleFromProvider` is
+  the one way a provider's title is added. It opens a transaction, unlike `lib/nodes/`, so its
+  tests run on `db`, never a rolled-back client, and delete their rows by `RUN`.
 - `public/`: static files, served from Synapse itself. `attribution/` holds the logos the
   providers' terms ask the About page to show.
 - `drizzle/`: `schema.ts`, and the migrations `npm run db:generate` writes from it into
