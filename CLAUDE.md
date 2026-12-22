@@ -37,10 +37,11 @@ Layout of `app/`, the only Node package (run npm commands there, or with `npm --
   `lib/validations/` holds the zod schemas that check what a form or a route sends, with an
   authored message on every rule. `lib/actions/` holds the server actions: each checks its input
   with `lib/validations/` before any query, answers a failure with an `ActionState`
-  (`state.ts`), and logs a database error's `reason`. After its `try` (`redirect` throws), it
-  calls `revalidatePath` for each page that lists what it wrote, since Next's client cache
-  serves a visited page again on Back, and then redirects. `answering-failures.ts` there runs in
-  the browser instead: it's what a form wraps its action in (the form convention, below).
+  (`state.ts`), and logs why it failed: `reason`, or `failureReason` (`lib/metadata/http.ts`) where
+  a provider is called. After its `try` (`redirect` throws), it calls `revalidatePath` for each page
+  that lists what it wrote, since Next's client cache serves a visited page again on Back, and then
+  redirects. `answering-failures.ts` there runs in the browser instead: it's what a form wraps its
+  action in (the form convention, below).
   `lib/metadata/` is the metadata providers, server only: `types.ts` has `MetadataProvider` and what
   it returns, `config.ts` reads the providers' environment on each call (a blank value is unset, as
   Compose passes one), and `throttle.ts`'s `waitForSlot` is the per-provider FIFO, on `globalThis`,
@@ -50,16 +51,17 @@ Layout of `app/`, the only Node package (run npm commands there, or with `npm --
   is `ProviderUnavailable`, a 404 `ProviderNotFound`, and any other failure `ProviderError`, while
   the caller's abort passes through. Its messages give a URL's path, never its query string, which
   holds the search. Log a failed search or add with `failureReason` there: `reason` gives a
-  `ProviderError`'s cause ("fetch failed"), not its own message. A provider's body is `unknown`, mapped field by field: `values.ts` holds the
-  rules a provider's title and year follow (those a title added by hand does), and a details record
-  whose title breaks them is `ProviderRecordUnusable`. `tmdb.ts` maps TMDB's details and search,
-  whose results take their subtitles from the details within the search's 5-second deadline, and
-  `details-cache.ts` keeps a title's details for an hour, on `globalThis`. `registry.ts`'s
-  `getProvider` is the one place a route or action finds a provider, so their tests can `vi.mock`
-  it. `tmdb.ts`'s tests use fixtures recorded from TMDB and trimmed
-  (`tests/unit/lib/metadata/fixtures/`). `add-title.ts`'s `addTitleFromProvider` is the one way a
-  provider's title is added. It opens a transaction, unlike `lib/nodes/`, so its tests run on `db`,
-  never a rolled-back client, and delete their rows by `RUN`.
+  `ProviderError`'s cause ("fetch failed"), not its own message. A provider's body is `unknown`,
+  mapped field by field: `values.ts` holds the rules a provider's title and year follow (those a
+  title added by hand does), and a details record whose title breaks them is
+  `ProviderRecordUnusable`. `tmdb.ts` maps TMDB's details and search, whose results take their
+  subtitles from the details within the search's 5-second deadline, and `details-cache.ts` keeps a
+  title's details for an hour, on `globalThis`. `registry.ts`'s `getProvider` is the one place a
+  route or action finds a provider, so their tests can `vi.mock` it. `tmdb.ts`'s tests use fixtures
+  recorded from TMDB and trimmed (`tests/unit/lib/metadata/fixtures/`). `add-title.ts`'s
+  `addTitleFromProvider` is the one way a provider's title is added. It opens a transaction, unlike
+  `lib/nodes/`, so its tests run on `db`, never a rolled-back client, and delete their rows by
+  `RUN`.
 - `public/`: static files, served from Synapse itself. `attribution/` holds the logos the
   providers' terms ask the About page to show.
 - `drizzle/`: `schema.ts`, and the migrations `npm run db:generate` writes from it into
