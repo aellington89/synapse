@@ -16,10 +16,10 @@ class ExternalIdTaken extends Error {}
  * Rejects as the provider's `details` does (`app/lib/metadata/http.ts`), and with Drizzle's error
  * when a query fails, having saved nothing.
  *
- * Unlike the functions in `lib/nodes/`, it opens a transaction, once the details have arrived, so
- * that one never waits on a provider. `h` is therefore `db`, or a transaction, where Drizzle makes
- * it a savepoint, but never a test's `pg` Client, whose own transaction it would commit
- * (`app/lib/db/index.ts`). `deps` is for the tests.
+ * Unlike the functions in `lib/nodes/`, it opens a transaction, once the details have arrived. So
+ * `h` is `db`, or a transaction, where it's a savepoint, but never a test's `pg` Client, whose own
+ * transaction it would commit (`app/lib/db/index.ts`). Prefer `db`: a caller's transaction stays
+ * open while the provider answers, up to 10 seconds. `deps` is for the tests.
  */
 export async function addTitleFromProvider(
   h: DbHandle,

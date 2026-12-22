@@ -178,7 +178,7 @@ describe("addTitleFromProvider", () => {
     details.mockResolvedValue(record(title, "Half Saved"));
 
     await expect(addTitleFromProvider(db, title, deps)).rejects.toMatchObject({
-      cause: { constraint: "external_ids_external_id_not_blank" },
+      cause: { code: "23514", constraint: "external_ids_external_id_not_blank" },
     });
 
     expect(await nodesTitled("Half Saved")).toEqual([]);
