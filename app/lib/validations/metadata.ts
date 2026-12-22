@@ -10,8 +10,8 @@ export const SEARCH_SOURCES = ["tmdb_movie", "tmdb_tv"] as const;
 
 /**
  * The shortest and longest query sent, counted in code points after the trim, not in UTF-16
- * code units, so one emoji counts once and a one-emoji query isn't sent. The search field counts
- * with these too.
+ * code units, so an emoji of one code point counts once and isn't sent alone. One built from
+ * several, such as a flag, counts each. The search field counts with these too.
  */
 export const MIN_QUERY_LENGTH = 2;
 export const MAX_QUERY_LENGTH = 200;
