@@ -14,6 +14,9 @@ export interface ActionState {
   existing?: { id: string; title: string };
 }
 
+/** A form's action, as `useActionState` calls it. */
+export type FormAction = (prev: ActionState, formData: FormData) => Promise<ActionState>;
+
 /** A zod error's issues as `ActionState.errors`, by the field each names first. */
 export function buildFieldErrors(
   issues: { path: PropertyKey[]; message: string }[],

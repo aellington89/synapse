@@ -162,7 +162,7 @@ test("a save from a page older than the running build says to reload (AC4)", asy
   await add(page, { title, year: "1983" });
 
   await expect(page.getByRole("main").getByRole("alert")).toHaveText(
-    "Synapse has been updated since this page opened. Reload the page, then add again.",
+    "Synapse has been updated since this page opened. Reload the page, then save again.",
   );
   await expect(page.getByLabel("Title", { exact: true })).toHaveValue(title);
   await expect(page.getByLabel("Year", { exact: true })).toHaveValue("1983");
