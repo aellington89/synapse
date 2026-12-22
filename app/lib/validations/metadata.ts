@@ -5,6 +5,8 @@
 
 import { z } from "zod";
 
+import { MAX_QUERY_LENGTH, MIN_QUERY_LENGTH } from "@/lib/validations/query-length";
+
 /**
  * The sources the search route searches and the action adds from. #86 adds Open Library's, and
  * 1.5 (#8) the rest.
@@ -12,14 +14,6 @@ import { z } from "zod";
 export const SEARCH_SOURCES = ["tmdb_movie", "tmdb_tv"] as const;
 
 const sourceSchema = z.enum(SEARCH_SOURCES, { error: "Choose Film or TV series" });
-
-/**
- * The shortest and longest query sent, counted in code points after the trim, not in UTF-16
- * code units, so an emoji of one code point counts once and isn't sent alone. One built from
- * several, such as a flag, counts each. The search field counts with these too.
- */
-export const MIN_QUERY_LENGTH = 2;
-export const MAX_QUERY_LENGTH = 200;
 
 /**
  * `{ source, q }` as the route's search parameters give them. The query is trimmed with JS
