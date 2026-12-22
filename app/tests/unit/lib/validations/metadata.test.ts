@@ -3,12 +3,8 @@
 
 import { describe, expect, it } from "vitest";
 
-import {
-  addInputSchema,
-  MAX_QUERY_LENGTH,
-  MIN_QUERY_LENGTH,
-  searchInputSchema,
-} from "@/lib/validations/metadata";
+import { addInputSchema, searchInputSchema } from "@/lib/validations/metadata";
+import { MAX_QUERY_LENGTH, MIN_QUERY_LENGTH } from "@/lib/validations/query-length";
 
 // Each issue's message by field.
 function errorsOf(input: unknown): Record<string, string[]> {

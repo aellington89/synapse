@@ -35,7 +35,9 @@ Layout of `app/`, the only Node package (run npm commands there, or with `npm --
   `validateEdge` checks every edge write except merge's (1.6). `lib/year.ts` is the one place a
   year is read or written as text: `parseYear` and `formatYear`, with N BCE stored as -N.
   `lib/validations/` holds the zod schemas that check what a form or a route sends, with an
-  authored message on every rule. `lib/actions/` holds the server actions: each checks its input
+  authored message on every rule. A limit the browser needs goes in a file of its own there, such
+  as `query-length.ts`, since importing it from beside a schema brings zod into the browser.
+  `lib/actions/` holds the server actions: each checks its input
   with `lib/validations/` before any query, answers a failure with an `ActionState`
   (`state.ts`), and logs why it failed: `reason`, or `failureReason` (`lib/metadata/http.ts`) where
   a provider is called. After its `try` (`redirect` throws), it calls `revalidatePath` for each page
@@ -130,6 +132,12 @@ Gotchas:
 - React queues a second submit behind a pending `useActionState` action, and drops one queued
   behind a redirect, so a double-submit end-to-end case passes even without `disabled`: hold the
   POST open with `page.route` and assert the button disabled first (`app/e2e/add.spec.ts`).
+- `user-event` hangs under Vitest's fake timers, even with its `advanceTimers` option, because
+  Testing Library advances them only when it finds a `jest` global. A component case that needs
+  them, such as a debounce, types and clicks with `fireEvent`
+  (`app/tests/unit/components/title-search.test.tsx`). One that needs `user-event`'s closer
+  imitation of a user sets `advanceTimers: vi.advanceTimersByTime` and also calls
+  `vi.stubGlobal("jest", { advanceTimersByTime: vi.advanceTimersByTime })`.
 
 ## Commands
 
