@@ -3,11 +3,7 @@
 
 import { describe, expect, it } from "vitest";
 
-import {
-  MAX_QUERY_LENGTH,
-  MIN_QUERY_LENGTH,
-  searchInputSchema,
-} from "@/lib/validations/metadata";
+import { MAX_QUERY_LENGTH, MIN_QUERY_LENGTH, searchInputSchema } from "@/lib/validations/metadata";
 
 // Each issue's message by field.
 function errorsOf(input: unknown): Record<string, string[]> {
@@ -92,9 +88,9 @@ describe("searchInputSchema", () => {
       expect(errorsOf({ source: "tmdb_movie", q: "x".repeat(MAX_QUERY_LENGTH + 1) })).toEqual({
         q: ["Search for 200 characters or fewer"],
       });
-      expect(
-        errorsOf({ source: "tmdb_movie", q: clapper.repeat(MAX_QUERY_LENGTH + 1) }).q,
-      ).toEqual(["Search for 200 characters or fewer"]);
+      expect(errorsOf({ source: "tmdb_movie", q: clapper.repeat(MAX_QUERY_LENGTH + 1) }).q).toEqual(
+        ["Search for 200 characters or fewer"],
+      );
     });
   });
 
