@@ -26,12 +26,12 @@ function hangingFetch(): typeof fetch {
 }
 
 /** Sends a request and settles it, giving back its error, or its body when it succeeds. */
-function send(options: { signal?: AbortSignal; timeoutMs?: number } = {}) {
+function send(options: { signal?: AbortSignal; timeoutMs?: number; token?: string } = {}) {
   return providerFetch(SEARCH_URL, {
     provider: "TMDB",
     timeoutMs: options.timeoutMs ?? 5000,
     signal: options.signal,
-    headers: { Authorization: "Bearer token" },
+    headers: { Authorization: `Bearer ${options.token ?? "token"}` },
   }).catch((error: unknown) => error);
 }
 
@@ -205,6 +205,17 @@ describe("providerFetch", () => {
     const error = await send();
     expect(error).toBeInstanceOf(TypeError);
     expect(error).not.toBeInstanceOf(ProviderError);
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  // Headers refuses a line break inside a value with a TypeError that quotes the value, and the
+  // search route logs that error.
+  it("refuses a token that can't be a header without quoting it, sending nothing", async () => {
+    const error = await send({ token: "secret-first\nsecret-second" });
+    expect(error).toBeInstanceOf(TypeError);
+    expect((error as Error).message).toContain("TMDB");
+    expect((error as Error).message).not.toContain("secret");
+    expect((error as Error).cause).toBeUndefined();
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
