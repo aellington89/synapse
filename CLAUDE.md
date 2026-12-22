@@ -101,11 +101,12 @@ Conventions:
   dev rows in `synapse_test` can't collide (`app/tests/integration/nodes.test.ts`).
 - A form mirrors `app/components/node-form.tsx`: controlled fields, since React resets
   uncontrolled ones after an action; a hidden input carrying a `Select`'s value; its action
-  wrapped in `answeringFailures`, so a rejected action (an unreachable server, or a rebuilt one
-  that no longer knows it) answers with a message instead of `(app)/error.tsx` dropping the
-  input (move it to `lib/actions/` for the second form); and, when an answer arrives, focus on
-  the first invalid field, or the submit button, since disabling the focused button leaves
-  Chromium's focus on `<body>`. jsdom keeps focus there, so an end-to-end case asserts it.
+  wrapped in `answeringFailures` (`app/lib/actions/answering-failures.ts`), given the form's log
+  label and verb, so a rejected action (an unreachable server, or a rebuilt one that no longer
+  knows it) answers with a message instead of `(app)/error.tsx` dropping the input; and, when an
+  answer arrives, focus on the first invalid field, or the submit button, since disabling the
+  focused button leaves Chromium's focus on `<body>`. jsdom keeps focus there, so an end-to-end
+  case asserts it.
 
 Gotchas:
 
