@@ -18,15 +18,26 @@ const summary = { id: nodes.id, type: nodes.type, title: nodes.title, year: node
  * so every writer strips the no-break space (U+00A0) that `nodes_title_trimmed` lets through. A
  * universe whose name is taken rejects with `nodes_unique_name` (`isUniqueViolation`). That
  * aborts a transaction it runs in, so a caller that then looks up the existing universe with
- * `findSameName` calls it outside one, on `db`, as the Add action does.
+ * `findSameName` calls it outside one, on `db`, as the Add action does. `metadata` is what a
+ * provider gave with the title; a node added by hand has none, so it's stored as `{}`.
  */
 export async function createNode(
   h: DbHandle,
-  input: { type: NodeType; title: string; year: number | null },
+  input: {
+    type: NodeType;
+    title: string;
+    year: number | null;
+    metadata?: Record<string, unknown>;
+  },
 ): Promise<{ id: string }> {
   const [row] = await h
     .insert(nodes)
-    .values({ type: input.type, title: input.title.trim(), year: input.year })
+    .values({
+      type: input.type,
+      title: input.title.trim(),
+      year: input.year,
+      metadata: input.metadata,
+    })
     .returning({ id: nodes.id });
   return row;
 }

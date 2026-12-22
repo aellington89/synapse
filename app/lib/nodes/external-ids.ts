@@ -1,5 +1,5 @@
 // A node's ids at the providers, and the titles that have none (#7, Data functions). Each
-// function takes a DbHandle first and never opens a transaction, so an action can run it inside
+// function takes a DbHandle first and never opens a transaction, so the add path can run it inside
 // its own and the integration tests inside theirs (`app/lib/db/index.ts`).
 
 import { and, asc, eq, inArray, notExists, sql } from "drizzle-orm";
@@ -27,6 +27,25 @@ export async function findNodesByExternalIds(
     .from(externalIds)
     .where(and(eq(externalIds.source, source), inArray(externalIds.externalId, [...ids])));
   return new Map(rows.map((row) => [row.externalId, row.nodeId]));
+}
+
+/**
+ * Gives a node an external id, unless a node already has it: the id then stays where it is, and
+ * `inserted` is false. That isn't an error, so it doesn't abort a transaction this runs in. An id
+ * another transaction is inserting is waited for, so the answer holds once that one ends.
+ */
+export async function insertExternalId(
+  h: DbHandle,
+  nodeId: string,
+  source: ExternalIdSource,
+  externalId: string,
+): Promise<{ inserted: boolean }> {
+  const rows = await h
+    .insert(externalIds)
+    .values({ nodeId, source, externalId })
+    .onConflictDoNothing({ target: [externalIds.source, externalIds.externalId] })
+    .returning({ nodeId: externalIds.nodeId });
+  return { inserted: rows.length > 0 };
 }
 
 /**
