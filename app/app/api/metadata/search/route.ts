@@ -17,9 +17,14 @@ import { searchInputSchema } from "@/lib/validations/metadata";
 /** How many of a result's by-hand matches are listed. */
 const MATCHES_LISTED = 3;
 
-/** Whether two years could be one title's: within one of each other, or either one missing. */
+/**
+ * Whether two years could be one title's: within one of each other, or either one missing. With
+ * no year 0, 1 BCE (-1) and 1 CE are one apart.
+ */
 function yearsMatch(a: number | null, b: number | null): boolean {
-  return a === null || b === null || Math.abs(a - b) <= 1;
+  if (a === null || b === null) return true;
+  const position = (year: number) => (year < 0 ? year + 1 : year);
+  return Math.abs(position(a) - position(b)) <= 1;
 }
 
 /**

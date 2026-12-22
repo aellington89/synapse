@@ -145,8 +145,17 @@ export async function providerFetch(url: string, options: ProviderFetchOptions):
       );
     }
     if (error instanceof TypeError) {
-      const cause = error.cause instanceof Error ? error.cause.message : error.message;
-      throw new ProviderUnavailable(provider, null, `${provider} is unreachable: ${cause}`, error);
+      // A network failure has a cause. Without one, fetch refused the URL, such as a
+      // TMDB_API_URL with a password in it, and its message quotes all of it, query included.
+      if (!(error.cause instanceof Error)) {
+        throw new ProviderError(provider, null, `fetch refused ${provider}'s URL for ${path}`);
+      }
+      throw new ProviderUnavailable(
+        provider,
+        null,
+        `${provider} is unreachable: ${error.cause.message}`,
+        error,
+      );
     }
     throw error;
   } finally {

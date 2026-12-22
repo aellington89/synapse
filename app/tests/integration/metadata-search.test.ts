@@ -118,6 +118,9 @@ describe("GET /api/metadata/search", () => {
     [null, 2006, true],
     [2006, 2004, false],
     [2006, 2008, false],
+    // 1 CE follows 1 BCE, since there's no year 0.
+    [1, -1, true],
+    [1, -2, false],
   ])("for a result from %s and a title from %s, matches: %s (AC5)", async (found, typed, match) => {
     const name = `Years ${found} ${typed}`;
     const id = await byHand(name, typed);

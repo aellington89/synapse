@@ -136,6 +136,17 @@ describe("providerFetch", () => {
     expect(error).toMatchObject({ status: null });
   });
 
+  // fetch refuses a URL that holds credentials with a TypeError that quotes it, query and all.
+  it("answers a URL fetch refuses with ProviderError, quoting neither its query nor password", async () => {
+    fetchMock.mockRejectedValue(
+      new TypeError("URL that includes credentials: http://me:secret@proxy/3?query=private"),
+    );
+    const error = await send();
+    expect(error).toBeInstanceOf(ProviderError);
+    expect(error).not.toBeInstanceOf(ProviderUnavailable);
+    expect((error as Error).message).not.toMatch(/secret|private/);
+  });
+
   it("passes the caller's abort through, in flight and in the queue, sending nothing queued", async () => {
     fetchMock.mockImplementation(hangingFetch());
     const inFlight = new AbortController();
