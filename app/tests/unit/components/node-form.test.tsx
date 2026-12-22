@@ -271,7 +271,7 @@ describe("NodeForm", () => {
     expect(alert).toHaveTextContent("Couldn't save. Try again.");
     expect(screen.getByLabelText("Title")).toHaveValue("Stalker");
     expect(screen.getByLabelText("Year")).toHaveValue("1979");
-    expect(log).toHaveBeenCalledWith("NodeForm: the save didn't answer", unreachable);
+    expect(log).toHaveBeenCalledWith("NodeForm: the action didn't answer", unreachable);
     log.mockRestore();
   });
 
@@ -288,11 +288,11 @@ describe("NodeForm", () => {
 
     const alert = await screen.findByRole("alert");
     expect(alert).toHaveTextContent(
-      "Synapse has been updated since this page opened. Reload the page, then add again.",
+      "Synapse has been updated since this page opened. Reload the page, then save again.",
     );
     expect(screen.getByLabelText("Title")).toHaveValue("Stalker");
     expect(screen.getByLabelText("Year")).toHaveValue("1979");
-    expect(log).toHaveBeenCalledWith("NodeForm: the save didn't answer", stale);
+    expect(log).toHaveBeenCalledWith("NodeForm: the action didn't answer", stale);
     log.mockRestore();
   });
 });

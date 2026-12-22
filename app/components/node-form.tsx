@@ -1,7 +1,6 @@
 "use client";
 
 import Link from "next/link";
-import { unstable_isUnrecognizedActionError, unstable_rethrow } from "next/navigation";
 import { Fragment, useActionState, useEffect, useId, useMemo, useRef, useState } from "react";
 import { useFormStatus } from "react-dom";
 
@@ -18,7 +17,8 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import type { ActionState } from "@/lib/actions/state";
+import { answeringFailures } from "@/lib/actions/answering-failures";
+import type { ActionState, FormAction } from "@/lib/actions/state";
 import {
   type BY_HAND_TYPES,
   ENTITY_TYPES,
@@ -38,34 +38,6 @@ const TYPE_GROUPS: { heading?: string; types: readonly ByHandType[] }[] = [
 
 const INITIAL_STATE: ActionState = { success: false, errors: {}, message: "" };
 
-type FormAction = (prev: ActionState, formData: FormData) => Promise<ActionState>;
-
-/**
- * `action`, answering for it when it can't answer itself. Without this, useActionState throws the
- * rejection to (app)/error.tsx, which says the page couldn't load and drops what was typed. The
- * redirect that ends a save reaches the client as a rejection too, so Next's own errors go on
- * through. The cost: the form no longer posts before hydration, which its Type select needs
- * anyway.
- *
- * A page older than the running build posts an action id the server no longer knows, since ids
- * change between builds, so trying again can't work until the page is reloaded. Any other
- * rejection, such as an unreachable server, may pass, so it says to try again.
- */
-function answeringFailures(action: FormAction): FormAction {
-  return async (prev, formData) => {
-    try {
-      return await action(prev, formData);
-    } catch (error) {
-      unstable_rethrow(error);
-      console.error("NodeForm: the save didn't answer", error);
-      const message = unstable_isUnrecognizedActionError(error)
-        ? "Synapse has been updated since this page opened. Reload the page, then add again."
-        : "Couldn't save. Try again.";
-      return { success: false, errors: {}, message };
-    }
-  };
-}
-
 /**
  * The Add form. It takes its action as a prop, so a test can pass a fake: the page passes
  * `createNodeAction`, which checks everything again and redirects to the new node's page.
@@ -75,7 +47,10 @@ function answeringFailures(action: FormAction): FormAction {
  * title: changing to an entity or a universe clears it, and the form then posts no year.
  */
 export function NodeForm({ action }: { action: FormAction }) {
-  const guarded = useMemo(() => answeringFailures(action), [action]);
+  const guarded = useMemo(
+    () => answeringFailures(action, { label: "NodeForm", verb: "save" }),
+    [action],
+  );
   const [state, formAction] = useActionState(guarded, INITIAL_STATE);
   const [type, setType] = useState<ByHandType>("film");
   const [title, setTitle] = useState("");
