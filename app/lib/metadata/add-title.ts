@@ -14,7 +14,9 @@ class ExternalIdTaken extends Error {}
  * Adds the title that `source` knows as `externalId`, or returns the node that already has that
  * id, without fetching anything. The node and its external id are saved together or not at all.
  * Rejects as the provider's `details` does (`app/lib/metadata/http.ts`), and with Drizzle's error
- * when a query fails, having saved nothing.
+ * when a query fails, having saved nothing, unless the query is COMMIT, whose answer can be lost
+ * after Postgres saved both. Adding the title again is safe either way, since only one node can
+ * hold the id.
  *
  * Unlike the functions in `lib/nodes/`, it opens a transaction, once the details have arrived. So
  * `h` is `db`, or a transaction, where it's a savepoint, but never a test's `pg` Client, whose own

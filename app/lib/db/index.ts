@@ -30,7 +30,10 @@ function createPool(): Pool {
 const pool = globalForDb.pool ?? createPool();
 globalForDb.pool = pool;
 
-export const db = drizzle(pool, { schema });
+// A transaction's queries run on a client of their own, so `db.transaction` passes these too.
+const options = { schema };
+
+export const db = drizzle(pool, options);
 
 // Drizzle's own `transaction()` on a pool never releases a client whose BEGIN failed, so ten of
 // those would leave the app without connections. And it returns one whose ROLLBACK failed (a
@@ -45,7 +48,7 @@ db.transaction = async (run, config) => {
   let failed = true;
   let first: { error: unknown } | undefined;
   try {
-    const result = await drizzle(client, { schema }).transaction(
+    const result = await drizzle(client, options).transaction(
       (tx) =>
         run(tx).catch((error: unknown) => {
           first = { error };
@@ -56,7 +59,9 @@ db.transaction = async (run, config) => {
     failed = false;
     return result;
   } catch (error) {
-    // When the ROLLBACK fails too, `error` is that failure, not what caused it.
+    // When the ROLLBACK fails too, `error` is that failure, not what caused it. `first` is `run`'s
+    // error only, so when COMMIT fails and then its ROLLBACK does, the caller gets the ROLLBACK's.
+    // `onError` logs that the connection was lost, if it was, but not always why.
     throw first ? first.error : error;
   } finally {
     client.off("error", onError);
