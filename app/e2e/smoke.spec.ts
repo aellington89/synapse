@@ -12,7 +12,7 @@ test("the home page opens the Library in the shell", async ({ page }) => {
 test("the theme toggle switches to dark from the keyboard", async ({ page }) => {
   await page.goto("/");
 
-  // By Tab, past the header's Library and Add links, as a keyboard user reaches it.
+  // By Tab, past the header's Library, Add, and About links, as a keyboard user reaches it.
   await tabTo(page, page.getByRole("button", { name: "Theme: system" }));
 
   await page.keyboard.press("Enter");

@@ -1,5 +1,5 @@
-// The header's navigation (AC7): Library and Add, with the current page marked. That each link
-// opens a page that answers is e2e/library.spec.ts's.
+// The header's navigation: Library and Add (#6, AC7), and About (#7, AC9), with the current page
+// marked. That each link opens a page that answers is e2e/library.spec.ts's.
 
 import { render, screen, within } from "@testing-library/react";
 import { usePathname } from "next/navigation";
@@ -16,19 +16,21 @@ function renderAt(pathname: string) {
 }
 
 describe("SiteNav", () => {
-  it("links to Library and Add, in that order (AC7)", () => {
+  it("links to Library, Add, and About, in that order (AC7, #7's AC9)", () => {
     const links = renderAt("/library");
 
     expect(links.map((link) => [link.textContent, link.getAttribute("href")])).toEqual([
       ["Library", "/library"],
       ["Add", "/add"],
+      ["About", "/about"],
     ]);
   });
 
   it.each([
     ["only Library", "/library", "Library"],
     ["only Add", "/add", "Add"],
-    ["neither link", "/nodes/0193b5c4-7a2e-7000-8000-000000000001", null],
+    ["only About", "/about", "About"],
+    ["no link", "/nodes/0193b5c4-7a2e-7000-8000-000000000001", null],
   ])("marks %s as the current page at %s (AC7)", (_marks, pathname, current) => {
     const links = renderAt(pathname);
 

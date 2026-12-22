@@ -28,8 +28,8 @@ FROM node:26-alpine AS build
 WORKDIR /app
 COPY --from=deps /app/node_modules ./node_modules
 COPY . .
-# The app has no public/ yet. The runner copies it, so a later favicon needs no change here.
-RUN mkdir -p public && npm run build
+# public/ holds the About page's provider logos. The runner copies it beside the server.
+RUN npm run build
 
 # --- App (the `app` service) ---
 # The standalone server and the packages it traces, with no source, dev dependencies, or npm.
