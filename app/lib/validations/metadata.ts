@@ -5,7 +5,10 @@
 
 import { z } from "zod";
 
-/** The sources the search route searches and the action adds from. #86 adds Open Library's, and 1.5 (#8) the rest. */
+/**
+ * The sources the search route searches and the action adds from. #86 adds Open Library's, and
+ * 1.5 (#8) the rest.
+ */
 export const SEARCH_SOURCES = ["tmdb_movie", "tmdb_tv"] as const;
 
 const sourceSchema = z.enum(SEARCH_SOURCES, { error: "Choose Film or TV series" });
