@@ -17,7 +17,9 @@ Layout of `app/`, the only Node package (run npm commands there, or with `npm --
   go in the `(app)` route group, which #44 gives its signed-in layout. There, `page.tsx`
   redirects `/` to `/library` until Atlas (#14) takes its place, `(app)/error.tsx` is the pages'
   error boundary, and each page reads through `loggedRead`, so the log names a failed read's
-  cause.
+  cause. `app/app/api/metadata/search/route.ts` searches a provider for the Add page. It logs a
+  `ProviderError` by its own `message`, since `reason` gives its cause's ("fetch failed"), and
+  tells a canceled request by `request.signal.aborted`: Next's abort isn't an `AbortError`.
 - `components/`: the app's components. `components/ui/` holds shadcn's copied components:
   add one with `npx shadcn add <name>`, then format it. If it imports `cn` from the `cn`
   package, import it from `@/lib/utils` instead. That's finance-stack's helper on `clsx` and

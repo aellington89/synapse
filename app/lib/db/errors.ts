@@ -12,7 +12,8 @@ function cause(error: unknown): unknown {
 /**
  * pg's own message, for a log line. A host with more than one address, like `localhost` (::1 and
  * 127.0.0.1), fails with an AggregateError whose own message is empty, so that gives each
- * address's error. pg's messages carry no secrets.
+ * address's error. pg's messages carry no secrets. `providerFetch` reads a failed `fetch` with it
+ * too, whose error holds the network's in `cause` the same way.
  */
 export function reason(error: unknown): string {
   const inner = cause(error);

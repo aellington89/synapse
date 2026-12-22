@@ -26,12 +26,12 @@ function hangingFetch(): typeof fetch {
 }
 
 /** Sends a request and settles it, giving back its error, or its body when it succeeds. */
-function send(options: { signal?: AbortSignal; timeoutMs?: number } = {}) {
+function send(options: { signal?: AbortSignal; timeoutMs?: number; token?: string } = {}) {
   return providerFetch(SEARCH_URL, {
     provider: "TMDB",
     timeoutMs: options.timeoutMs ?? 5000,
     signal: options.signal,
-    headers: { Authorization: "Bearer token" },
+    headers: { Authorization: `Bearer ${options.token ?? "token"}` },
   }).catch((error: unknown) => error);
 }
 
@@ -136,6 +136,33 @@ describe("providerFetch", () => {
     expect(error).toMatchObject({ status: null });
   });
 
+  // A host with several addresses, like api.themoviedb.org, fails with an AggregateError whose own
+  // message is empty.
+  it("names each address's failure when a host with several can't be reached", async () => {
+    const refused = ["192.0.2.1:443", "192.0.2.2:443"].map(
+      (address) => new Error(`connect ECONNREFUSED ${address}`),
+    );
+    fetchMock.mockRejectedValue(
+      new TypeError("fetch failed", { cause: new AggregateError(refused) }),
+    );
+    const error = await send();
+    expect(error).toBeInstanceOf(ProviderUnavailable);
+    expect((error as Error).message).toBe(
+      "TMDB is unreachable: connect ECONNREFUSED 192.0.2.1:443; connect ECONNREFUSED 192.0.2.2:443",
+    );
+  });
+
+  // fetch refuses a URL that holds credentials with a TypeError that quotes it, query and all.
+  it("answers a URL fetch refuses with ProviderError, quoting neither its query nor password", async () => {
+    fetchMock.mockRejectedValue(
+      new TypeError("URL that includes credentials: http://me:secret@proxy/3?query=private"),
+    );
+    const error = await send();
+    expect(error).toBeInstanceOf(ProviderError);
+    expect(error).not.toBeInstanceOf(ProviderUnavailable);
+    expect((error as Error).message).not.toMatch(/secret|private/);
+  });
+
   it("passes the caller's abort through, in flight and in the queue, sending nothing queued", async () => {
     fetchMock.mockImplementation(hangingFetch());
     const inFlight = new AbortController();
@@ -178,6 +205,17 @@ describe("providerFetch", () => {
     const error = await send();
     expect(error).toBeInstanceOf(TypeError);
     expect(error).not.toBeInstanceOf(ProviderError);
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  // Headers refuses a line break inside a value with a TypeError that quotes the value, and the
+  // search route logs that error.
+  it("refuses a token that can't be a header without quoting it, sending nothing", async () => {
+    const error = await send({ token: "secret-first\nsecret-second" });
+    expect(error).toBeInstanceOf(TypeError);
+    expect((error as Error).message).toContain("TMDB");
+    expect((error as Error).message).not.toContain("secret");
+    expect((error as Error).cause).toBeUndefined();
     expect(fetchMock).not.toHaveBeenCalled();
   });
 

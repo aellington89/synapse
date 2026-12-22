@@ -1,3 +1,4 @@
+import { reason } from "@/lib/db/errors";
 import { metadataContact } from "@/lib/metadata/config";
 import { waitForSlot } from "@/lib/metadata/throttle";
 import type { ProviderName } from "@/lib/metadata/types";
@@ -56,6 +57,22 @@ function userAgent(): string {
   return contact ? `Synapse (+${contact})` : "Synapse";
 }
 
+/**
+ * Built before the request, so a header that can't be sent, such as a METADATA_CONTACT with a
+ * character past U+00FF, is its own TypeError, not one mistaken for a network failure. The
+ * original can quote the value, such as a token with a line break in it, so it isn't the cause:
+ * this error is logged.
+ */
+function requestHeaders(provider: ProviderName, added?: Record<string, string>): Headers {
+  try {
+    return new Headers({ "User-Agent": userAgent(), Accept: "application/json", ...added });
+  } catch {
+    throw new TypeError(
+      `${provider}'s request has a header that can't be sent: check METADATA_CONTACT and the token`,
+    );
+  }
+}
+
 function statusError(provider: ProviderName, status: number, path: string): ProviderError {
   const message = `${provider} answered ${status} for ${path}`;
   if (status === 429 || status >= 500) return new ProviderUnavailable(provider, status, message);
@@ -104,13 +121,7 @@ async function readCapped(
 export async function providerFetch(url: string, options: ProviderFetchOptions): Promise<unknown> {
   const { provider, signal, timeoutMs } = options;
   const path = new URL(url).pathname;
-  // Built before the request, so a header that can't be sent, such as a METADATA_CONTACT with a
-  // character past U+00FF, throws its own TypeError here, not one mistaken for a network failure.
-  const headers = new Headers({
-    "User-Agent": userAgent(),
-    Accept: "application/json",
-    ...options.headers,
-  });
+  const headers = requestHeaders(provider, options.headers);
   const deadline = new AbortController();
   const timer = setTimeout(() => deadline.abort(), timeoutMs);
   const combined = signal ? AbortSignal.any([signal, deadline.signal]) : deadline.signal;
@@ -145,8 +156,17 @@ export async function providerFetch(url: string, options: ProviderFetchOptions):
       );
     }
     if (error instanceof TypeError) {
-      const cause = error.cause instanceof Error ? error.cause.message : error.message;
-      throw new ProviderUnavailable(provider, null, `${provider} is unreachable: ${cause}`, error);
+      // A network failure has a cause. Without one, fetch refused the URL, such as a
+      // TMDB_API_URL with a password in it, and its message quotes all of it, query included.
+      if (!(error.cause instanceof Error)) {
+        throw new ProviderError(provider, null, `fetch refused ${provider}'s URL for ${path}`);
+      }
+      throw new ProviderUnavailable(
+        provider,
+        null,
+        `${provider} is unreachable: ${reason(error)}`,
+        error,
+      );
     }
     throw error;
   } finally {

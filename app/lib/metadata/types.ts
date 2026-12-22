@@ -4,6 +4,7 @@
 import type { EXTERNAL_ID_SOURCES } from "@/drizzle/schema";
 import type { CreditRole } from "@/lib/graph/edge-types";
 import type { TITLE_TYPES } from "@/lib/graph/node-types";
+import type { ByHandMatch } from "@/lib/nodes/external-ids";
 
 /** Where an external id comes from: the provider, and the kind of record it names there. */
 export type ExternalIdSource = (typeof EXTERNAL_ID_SOURCES)[number];
@@ -25,6 +26,14 @@ export type ProviderResult = {
   year: number | null;
   /** The director or the creator, at most two names joined by ", ", or null. */
   subtitle: string | null;
+};
+
+/** A result as `GET /api/metadata/search` answers with it (Phase 1 §3.3). */
+export type SearchResult = ProviderResult & {
+  /** The node that already holds the result's external id, or null. */
+  existingNodeId: string | null;
+  /** The titles added by hand that it matches, three at most. Empty when it's in Synapse. */
+  byHandMatches: ByHandMatch[];
 };
 
 /** A person credited on a title, kept in `nodes.metadata` until Phase 3 draws edges from it. */
