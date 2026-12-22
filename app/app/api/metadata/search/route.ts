@@ -1,6 +1,5 @@
 import { db } from "@/lib/db";
-import { reason } from "@/lib/db/errors";
-import { ProviderError, ProviderUnavailable } from "@/lib/metadata/http";
+import { failureReason, ProviderUnavailable } from "@/lib/metadata/http";
 import { getProvider } from "@/lib/metadata/registry";
 import type { ProviderResult, SearchResult } from "@/lib/metadata/types";
 import {
@@ -88,10 +87,7 @@ export async function GET(request: Request) {
     // checked, not the error's name, since Next aborts with an error of its own.
     if (request.signal.aborted) return new Response(null, { status: 499 });
 
-    // A provider's error names what failed in its own message. `reason` would give its cause's,
-    // such as "fetch failed".
-    const why = error instanceof ProviderError ? error.message : reason(error);
-    console.error(`GET /api/metadata/search: ${why}`);
+    console.error(`GET /api/metadata/search: ${failureReason(error)}`);
     if (error instanceof ProviderUnavailable) {
       return Response.json({ error: "unavailable" }, { status: 502 });
     }

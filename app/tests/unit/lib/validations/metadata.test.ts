@@ -1,9 +1,14 @@
 // What the metadata search route accepts (#7): the sources it searches, and the query, trimmed
-// and counted in code points.
+// and counted in code points. And what the add action accepts: a source, and an id of its.
 
 import { describe, expect, it } from "vitest";
 
-import { MAX_QUERY_LENGTH, MIN_QUERY_LENGTH, searchInputSchema } from "@/lib/validations/metadata";
+import {
+  addInputSchema,
+  MAX_QUERY_LENGTH,
+  MIN_QUERY_LENGTH,
+  searchInputSchema,
+} from "@/lib/validations/metadata";
 
 // Each issue's message by field.
 function errorsOf(input: unknown): Record<string, string[]> {
@@ -107,4 +112,32 @@ describe("searchInputSchema", () => {
       q: "Severance",
     });
   });
+});
+
+describe("addInputSchema", () => {
+  const messages = (input: unknown) =>
+    addInputSchema.safeParse(input).error?.issues.map((issue) => issue.message);
+
+  it.each([
+    ["tmdb_movie", "1"],
+    ["tmdb_tv", "2147483647"],
+  ])("accepts %s %s, and drops anything else posted", (source, externalId) => {
+    expect(addInputSchema.parse({ source, externalId, title: "x" })).toEqual({
+      source,
+      externalId,
+    });
+  });
+
+  it.each([["tmdb_person"], [null]])("refuses the source %j", (source) => {
+    expect(messages({ source, externalId: "27205" })).toEqual(["Choose Film or TV series"]);
+  });
+
+  it.each([[""], ["0"], ["007"], ["12345678901"], ["27205/.."], ["27205\n"], [27205], [null]])(
+    "refuses the id %j",
+    (externalId) => {
+      expect(messages({ source: "tmdb_movie", externalId })).toEqual([
+        "Choose a title from the results",
+      ]);
+    },
+  );
 });

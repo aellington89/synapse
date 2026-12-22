@@ -35,6 +35,14 @@ export class ProviderNotFound extends ProviderError {}
  */
 export class ProviderRecordUnusable extends ProviderError {}
 
+/**
+ * Why a search or an add failed, for its log line. A provider's error says so in its own message,
+ * where `reason` would give its cause's, such as "fetch failed". Any other error is `reason`'s.
+ */
+export function failureReason(error: unknown): string {
+  return error instanceof ProviderError ? error.message : reason(error);
+}
+
 export type ProviderFetchOptions = {
   provider: ProviderName;
   /** The caller's cancel. Its abort rejects with its own reason, unmapped. */

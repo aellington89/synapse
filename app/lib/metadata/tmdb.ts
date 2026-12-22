@@ -11,6 +11,7 @@ import type {
 } from "@/lib/metadata/types";
 import { providerTitle, yearFromDate } from "@/lib/metadata/values";
 import { CREDIT_ROLES, type CreditRole } from "@/lib/graph/edge-types";
+import { TMDB_ID } from "@/lib/validations/metadata";
 
 // TMDB (#7, TMDB): a title's details, with its credits in the same request through
 // `append_to_response`, and the search, whose results take their subtitles from those details.
@@ -31,12 +32,6 @@ const SUBTITLE_NAMES = 2;
 
 /** How many people in a title's cast are kept, by TMDB's billing order. */
 const CAST_KEPT = 10;
-
-/**
- * A TMDB id as Synapse stores one. Checked here too, not only by the action, since the add path
- * and Phase 2's worker call `tmdbDetails` directly, and `encodeURIComponent` leaves `..` as it is.
- */
-const TMDB_ID = /^[1-9][0-9]{0,9}$/;
 
 /** A poster path as TMDB gives one, such as `/ljsZTbVsrQSqZgWeep2B1QiDKuh.jpg`. */
 const POSTER_PATH = /^\/[A-Za-z0-9_-]+\.[A-Za-z0-9]+$/;
@@ -317,6 +312,8 @@ export async function tmdbDetails(
   options: { signal?: AbortSignal; fresh?: boolean },
 ): Promise<TitleDetails> {
   if (!isTitleSource(source)) throw new Error(`TMDB has no title details for ${source}`);
+  // Checked here too, not only by the action, since Phase 2's worker gets here without it, and
+  // `encodeURIComponent` leaves `..` as it is.
   if (!TMDB_ID.test(externalId)) throw new Error(`Not a TMDB id: ${JSON.stringify(externalId)}`);
   const token = readToken();
   const config = tmdbConfig();
