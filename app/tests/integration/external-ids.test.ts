@@ -148,4 +148,27 @@ describe("findByHandMatches", () => {
       ]),
     );
   });
+
+  // Two results can share a title (the 1984 and 2021 "Dune"), and the route passes one for each.
+  it("lists a title passed twice once, and keys two that trim alike to the same matches", async () => {
+    const { node, found } = await asApp(async (h) => {
+      const node = await createNode(h, { type: "film", title: `Stalker ${RUN}`, year: 1979 });
+      return {
+        node: node.id,
+        found: await findByHandMatches(h, "film", [
+          `Stalker ${RUN}`,
+          `Stalker ${RUN}`,
+          ` Stalker ${RUN} `,
+        ]),
+      };
+    });
+
+    const match = { id: node, title: `Stalker ${RUN}`, year: 1979 };
+    expect(found).toEqual(
+      new Map([
+        [`Stalker ${RUN}`, [match]],
+        [` Stalker ${RUN} `, [match]],
+      ]),
+    );
+  });
 });
