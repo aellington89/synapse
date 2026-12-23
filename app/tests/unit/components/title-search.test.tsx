@@ -1,6 +1,6 @@
 // The Add page's search, against a fake `fetch`: when it searches (AC1), what a result says (AC1),
-// and that only the latest query's results are ever shown (AC2). The route is
-// tests/integration/metadata-search.test.ts's.
+// that only the latest query's results are ever shown (AC2), and what it says while it
+// searches, finds nothing, or fails (AC6). The route is tests/integration/metadata-search.test.ts's.
 //
 // The timers are fake, so the debounce is exact. user-event waits on real ones, so these cases
 // type and click with fireEvent.
@@ -15,7 +15,8 @@ import type { SearchResult } from "@/lib/metadata/types";
 type Sent = {
   url: string;
   signal: AbortSignal;
-  answer: (results: SearchResult[], status?: number) => Promise<void>;
+  answer: (results: SearchResult[]) => Promise<void>;
+  respond: (response: Response) => Promise<void>;
   fail: (error: Error) => Promise<void>;
 };
 
@@ -30,8 +31,8 @@ beforeEach(() => {
     sent.push({
       url,
       signal,
-      answer: (results, status = 200) =>
-        act(async () => resolve(Response.json({ results }, { status }))),
+      answer: (results) => act(async () => resolve(Response.json({ results }))),
+      respond: (response) => act(async () => resolve(response)),
       fail: (error) => act(async () => reject(error)),
     });
     return promise;
@@ -61,6 +62,9 @@ const field = () => screen.getByRole("searchbox", { name: "Search TMDB" });
 const type = (value: string) => fireEvent.change(field(), { target: { value } });
 const wait = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms));
 const rows = () => screen.queryAllByRole("listitem").map((row) => row.textContent);
+const status = () => screen.getByRole("status");
+const button = (name: string) => screen.queryByRole("button", { name });
+const skeletons = () => document.querySelectorAll('[data-slot="skeleton-row"]');
 
 const FILM_DUNE = "/api/metadata/search?source=tmdb_movie&q=dune";
 const TV_DUNE = "/api/metadata/search?source=tmdb_tv&q=dune";
@@ -193,17 +197,104 @@ describe("only the latest query's results (AC2)", () => {
   });
 });
 
-it("shows nothing for a failed search, and searches again after it", async () => {
-  render(<TitleSearch />);
-  await search("dune");
-  await sent[0].answer([result()], 502);
-  expect(rows()).toHaveLength(0);
+describe("what it says about a search (AC6)", () => {
+  it("shows three skeleton rows from the first keystroke until the answer", async () => {
+    render(<TitleSearch />);
+    type("d");
+    expect(skeletons()).toHaveLength(0);
+    type("du");
+    expect(skeletons()).toHaveLength(3);
+    await wait(300);
+    expect(skeletons()).toHaveLength(3);
 
-  await search("dune 2");
-  await sent[1].fail(new TypeError("Failed to fetch"));
-  expect(rows()).toHaveLength(0);
+    await sent[0].answer([result()]);
+    expect(skeletons()).toHaveLength(0);
+  });
 
-  await search("dune 3");
-  await sent[2].answer([result()]);
-  expect(rows()).toHaveLength(1);
+  it("names the query that found nothing", async () => {
+    render(<TitleSearch />);
+    await search(" dune ");
+    await sent[0].answer([]);
+    expect(status()).toHaveTextContent(/^No results for "dune"$/);
+    expect(screen.queryByRole("list")).toBeNull();
+    expect(button("Retry")).toBeNull();
+    expect(button("Add by hand")).toBeVisible();
+  });
+
+  const NOT_SET_UP = "Film and TV search isn't set up. Add TMDB_READ_TOKEN to .env.";
+  const refusal = (error: string, code: number) => (request: Sent) =>
+    request.respond(Response.json({ error }, { status: code }));
+  it.each([
+    ["unavailable", refusal("unavailable", 502), "TMDB isn't responding", true],
+    ["not configured", refusal("not_configured", 503), NOT_SET_UP, false],
+    ["failed", refusal("failed", 500), "Search failed", true],
+    ["an error it doesn't know", refusal("toString", 500), "Search failed", true],
+    ["a page", (r: Sent) => r.respond(new Response("<html>")), "Search failed", true],
+    ["no results list", (r: Sent) => r.respond(Response.json({})), "Search failed", true],
+    ["no answer", (r: Sent) => r.fail(new TypeError("fetch failed")), "Search failed", true],
+  ])("explains a failure: %s", async (_, fail, message, retries) => {
+    render(<TitleSearch />);
+    await search("dune");
+    await fail(sent[0]);
+    expect(status().textContent).toBe(message);
+    expect(button("Retry") !== null).toBe(retries);
+    expect(button("Add by hand")).toBeVisible();
+
+    await search("dune 2");
+    expect(status()).toBeEmptyDOMElement();
+    await sent[1].answer([result()]);
+    expect(rows()).toHaveLength(1);
+  });
+
+  it("retries the same search at once, and moves focus to the field", async () => {
+    render(<TitleSearch />);
+    await search("dune");
+    await refusal("unavailable", 502)(sent[0]);
+
+    button("Retry")!.focus();
+    fireEvent.click(button("Retry")!);
+    expect(button("Retry")).toBeNull();
+    expect(status()).toBeEmptyDOMElement();
+    expect(field()).toHaveFocus();
+
+    await wait(0);
+    expect(sent.map(({ url }) => url)).toEqual([FILM_DUNE, FILM_DUNE]);
+    await sent[1].answer([result()]);
+    expect(rows()).toHaveLength(1);
+  });
+
+  it("never shows a canceled search's failure (AC2)", async () => {
+    render(<TitleSearch />);
+    await search("dune");
+    type("dune p");
+    await refusal("unavailable", 502)(sent[0]);
+    expect(status()).toBeEmptyDOMElement();
+    expect(skeletons()).toHaveLength(3);
+  });
+
+  it("announces how many results there are, in one live region", async () => {
+    render(<TitleSearch />);
+    const region = status();
+    await search("dune");
+    expect(region).toBeEmptyDOMElement();
+    await sent[0].answer([result()]);
+    expect(region).toHaveTextContent(/^1 result$/);
+
+    await search("dune p");
+    expect(region).toBeEmptyDOMElement();
+    await sent[1].answer(["1", "2", "3"].map((externalId) => result({ externalId })));
+    expect(region).toHaveTextContent(/^3 results$/);
+    expect(status()).toBe(region);
+  });
+
+  it("offers Add by hand once there's a query, which switches to Something else", async () => {
+    render(<TitleSearch />);
+    expect(button("Add by hand")).toBeNull();
+    await search("dune");
+    fireEvent.click(button("Add by hand")!);
+    expect(button("Something else")).toHaveAttribute("aria-pressed", "true");
+    expect(sent[0].signal.aborted).toBe(true);
+    expect(screen.queryByRole("searchbox")).toBeNull();
+    expect(button("Add by hand")).toBeNull();
+  });
 });
