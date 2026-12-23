@@ -1,11 +1,11 @@
-// The Add page's search, against a fake `fetch`: when it searches (AC1), what a result says (AC1),
-// that only the latest query's results are ever shown (AC2), and what it says while it
+// The Add page's search, against a fake `fetch`: when it searches (AC1), what a result says (AC1,
+// AC3, AC5), that only the latest query's results are ever shown (AC2), and what it says while it
 // searches, finds nothing, or fails (AC6). The route is tests/integration/metadata-search.test.ts's.
 //
 // The timers are fake, so the debounce is exact. user-event waits on real ones, so these cases
 // type and click with fireEvent.
 
-import { act, fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { TitleSearch } from "@/components/title-search";
@@ -296,5 +296,54 @@ describe("what it says about a search (AC6)", () => {
     expect(sent[0].signal.aborted).toBe(true);
     expect(screen.queryByRole("searchbox")).toBeNull();
     expect(button("Add by hand")).toBeNull();
+  });
+});
+
+describe("what Synapse already holds", () => {
+  const link = (name: string) => screen.getByRole("link", { name });
+
+  it("marks a result in Synapse, and links it to its page (AC3)", async () => {
+    render(<TitleSearch />);
+    await search("dune");
+    await sent[0].answer([
+      result({ existingNodeId: "node-1" }),
+      result({ externalId: "2", title: "Dune: Part Two" }),
+    ]);
+    expect(link("Dune")).toHaveAttribute("href", "/nodes/node-1");
+    expect(screen.getAllByRole("link")).toHaveLength(1);
+    expect(rows()).toEqual([
+      expect.stringContaining("In Synapse"),
+      expect.not.stringContaining("In Synapse"),
+    ]);
+    expect(screen.queryByText("You added this by hand")).toBeNull();
+    expect(button("Add as new")).toBeNull();
+  });
+
+  it("lists each title added by hand that a result matches, and Add as new (AC5)", async () => {
+    render(<TitleSearch />);
+    await search("dune");
+    await sent[0].answer([
+      result({
+        byHandMatches: [
+          { id: "a", title: "dune", year: -300 },
+          { id: "b", title: "DUNE", year: 2020 },
+          { id: "c", title: "Dune", year: null },
+        ],
+      }),
+    ]);
+    expect(screen.getByText("You added this by hand")).toBeVisible();
+    const matches = within(screen.getByRole("list", { name: "You added this by hand" }));
+    expect(matches.getAllByRole("listitem").map((row) => row.textContent)).toEqual([
+      "dune300 BCE",
+      "DUNE2020",
+      "Dune",
+    ]);
+    expect(matches.getAllByRole("link").map((match) => match.getAttribute("href"))).toEqual([
+      "/nodes/a",
+      "/nodes/b",
+      "/nodes/c",
+    ]);
+    expect(button("Add as new")).toBeVisible();
+    expect(screen.queryByText("In Synapse")).toBeNull();
   });
 });
