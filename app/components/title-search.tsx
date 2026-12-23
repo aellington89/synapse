@@ -4,9 +4,12 @@ import { useEffect, useId, useRef, useState } from "react";
 
 import { type Medium, MediumPicker, type SearchedMedium } from "@/components/medium-picker";
 import { SearchResultRow } from "@/components/search-result";
+import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Skeleton } from "@/components/ui/skeleton";
 import type { SearchResult } from "@/lib/metadata/types";
+import { cn } from "@/lib/utils";
 import type { SearchInput } from "@/lib/validations/metadata";
 import { MAX_QUERY_LENGTH, MIN_QUERY_LENGTH } from "@/lib/validations/query-length";
 
@@ -19,56 +22,84 @@ const SOURCES: Record<SearchedMedium, SearchInput["source"]> = {
   tv: "tmdb_tv",
 };
 
+/** What each of the route's errors says, and whether searching again could help. */
+const FAILURES = {
+  unavailable: { message: "TMDB isn't responding", retry: true },
+  not_configured: {
+    message: "Film and TV search isn't set up. Add TMDB_READ_TOKEN to .env.",
+    retry: false,
+  },
+  failed: { message: "Search failed", retry: true },
+};
+
+/** Where the latest search has got to. It's idle until there's a query long enough to send. */
+type Outcome =
+  | { status: "idle" | "searching" }
+  | { status: "found"; results: SearchResult[] }
+  | { status: "failed"; error: keyof typeof FAILURES };
+
 /**
  * Finds a film or a TV series on TMDB as you type. Only the latest query's results are ever
  * shown: each keystroke, change of medium, and unmount cancels the search before it.
  *
- * #7's part 10 adds what it says while it searches, finds nothing, or fails, and part 12 puts it
- * on the Add page, with the by-hand form under Something else.
+ * #7's part 12 puts it on the Add page, with the by-hand form under Something else, where Add by
+ * hand leads.
  */
 export function TitleSearch() {
   const [medium, setMedium] = useState<Medium>("film");
   const [query, setQuery] = useState("");
-  const [results, setResults] = useState<SearchResult[]>([]);
+  const [outcome, setOutcome] = useState<Outcome>({ status: "idle" });
   // The latest search, whether it's waiting out the debounce or in flight.
   const latest = useRef<AbortController>(null);
+  const fieldRef = useRef<HTMLInputElement>(null);
   const fieldId = useId();
 
   useEffect(() => () => latest.current?.abort(), []);
 
   function search(nextMedium: Medium, nextQuery: string, delay: number) {
     latest.current?.abort();
-    setResults([]);
     const q = nextQuery.trim();
     // Counted in code points, as the server counts them.
-    if (nextMedium === "other" || [...q].length < MIN_QUERY_LENGTH) return;
+    if (nextMedium === "other" || [...q].length < MIN_QUERY_LENGTH) {
+      setOutcome({ status: "idle" });
+      return;
+    }
 
+    setOutcome({ status: "searching" });
     const controller = new AbortController();
     latest.current = controller;
     const { signal } = controller;
     const timer = setTimeout(async () => {
-      const found = await fetchResults({ source: SOURCES[nextMedium], q }, signal);
+      const answer = await fetchResults({ source: SOURCES[nextMedium], q }, signal);
       // An abort can come too late to stop the response, so an old one is dropped here.
-      if (!signal.aborted) setResults(found);
+      if (!signal.aborted) setOutcome(answer);
     }, delay);
     signal.addEventListener("abort", () => clearTimeout(timer));
   }
 
+  function changeMedium(next: Medium) {
+    setMedium(next);
+    search(next, query, 0);
+  }
+
+  function retry() {
+    search(medium, query, 0);
+    // Retry goes while it searches, which would drop focus to <body>.
+    fieldRef.current?.focus();
+  }
+
+  const results = outcome.status === "found" ? outcome.results : [];
+
   return (
     <div className="flex flex-col gap-5">
-      <MediumPicker
-        value={medium}
-        onValueChange={(next) => {
-          setMedium(next);
-          search(next, query, 0);
-        }}
-      />
+      <MediumPicker value={medium} onValueChange={changeMedium} />
       {medium !== "other" && (
         <>
           <div className="flex flex-col gap-2">
             <Label htmlFor={fieldId}>Search TMDB</Label>
             {/* maxLength counts UTF-16 code units, so it stops at or before the server's limit. */}
             <Input
+              ref={fieldRef}
               id={fieldId}
               type="search"
               value={query}
@@ -80,6 +111,24 @@ export function TitleSearch() {
               autoComplete="off"
             />
           </div>
+          {/* Always here, since a live region announces only what changes inside it. The list
+              shows how many results there are, so that's only read out. */}
+          <p
+            role="status"
+            className={cn(
+              "text-sm wrap-anywhere empty:sr-only",
+              results.length > 0 && "sr-only",
+              outcome.status === "failed" ? "text-destructive" : "text-muted-foreground",
+            )}
+          >
+            {statusText(outcome, query.trim())}
+          </p>
+          {outcome.status === "failed" && FAILURES[outcome.error].retry && (
+            <Button variant="outline" className="self-start" onClick={retry}>
+              Retry
+            </Button>
+          )}
+          {outcome.status === "searching" && <SkeletonRows />}
           {results.length > 0 && (
             <ul aria-label="Results" className="divide-y">
               {results.map((result) => (
@@ -87,20 +136,60 @@ export function TitleSearch() {
               ))}
             </ul>
           )}
+          {outcome.status !== "idle" && (
+            <p className="text-sm text-muted-foreground">
+              Can&apos;t find it?{" "}
+              <Button variant="link" className="h-auto p-0" onClick={() => changeMedium("other")}>
+                Add by hand
+              </Button>
+            </p>
+          )}
         </>
       )}
     </div>
   );
 }
 
-/** The route's results, or none when the search fails or is canceled. Part 10 tells them apart. */
-async function fetchResults(input: SearchInput, signal: AbortSignal): Promise<SearchResult[]> {
+/** What the live region says. It's blank while searching, so the same count is read out again. */
+function statusText(outcome: Outcome, query: string): string {
+  if (outcome.status === "failed") return FAILURES[outcome.error].message;
+  if (outcome.status !== "found") return "";
+  const count = outcome.results.length;
+  if (count === 0) return `No results for "${query}"`;
+  return count === 1 ? "1 result" : `${count} results`;
+}
+
+/** Shaped like SearchResultRow (Phase 1 §7.3, Loading). */
+function SkeletonRows() {
+  return (
+    <div aria-hidden="true" className="divide-y">
+      {[60, 45, 70].map((width) => (
+        <div key={width} data-slot="skeleton-row" className="flex flex-col gap-1 py-2">
+          <div className="flex items-center gap-4">
+            <Skeleton className="h-5" style={{ width: `${width}%` }} />
+            <Skeleton className="ml-auto h-5 w-10" />
+          </div>
+          <Skeleton className="h-4 w-32" />
+        </div>
+      ))}
+    </div>
+  );
+}
+
+/**
+ * The route's answer. Anything that isn't one, such as Synapse being unreachable, is "failed": only
+ * the route can say that it's TMDB that isn't responding.
+ */
+async function fetchResults(input: SearchInput, signal: AbortSignal): Promise<Outcome> {
   try {
     const response = await fetch(`/api/metadata/search?${new URLSearchParams(input)}`, { signal });
-    if (!response.ok) return [];
-    const body = (await response.json()) as { results: SearchResult[] };
-    return body.results;
+    const body = await response.json();
+    if (response.ok && Array.isArray(body.results)) {
+      return { status: "found", results: body.results };
+    }
+    if (Object.hasOwn(FAILURES, body.error)) return { status: "failed", error: body.error };
   } catch {
-    return [];
+    // Canceled, which the caller drops, or no answer to read.
   }
+  return { status: "failed", error: "failed" };
 }
