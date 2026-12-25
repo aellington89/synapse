@@ -46,9 +46,9 @@ const INITIAL_STATE: ActionState = { success: false, errors: {}, message: "" };
  * Finds a film or a TV series on TMDB as you type. Only the latest query's results are ever
  * shown: each keystroke, change of medium, and unmount cancels the search before it.
  *
- * It takes the action that adds a result as a prop, so a test can pass a fake: `addFromSearchAction`
- * redirects to the title's page. One add runs at a time, whichever row it's from, so its state is
- * here rather than in the rows, which a new search replaces.
+ * It takes the action that adds a result as a prop, so a test can pass a fake:
+ * `addFromSearchAction` redirects to the title's page. One add runs at a time, whichever row it's
+ * from, so its state is here rather than in the rows, which a new search replaces.
  *
  * #7's part 12 puts it on the Add page, with the by-hand form under Something else, where Add by
  * hand leads, and shows why an add was refused.
@@ -59,7 +59,7 @@ export function TitleSearch({ action }: { action: FormAction }) {
     [action],
   );
   const [, formAction, adding] = useActionState(guarded, INITIAL_STATE);
-  // The result last added, by `resultKey`.
+  // The result last picked, by `resultKey`.
   const [picked, setPicked] = useState<string>();
   const [medium, setMedium] = useState<Medium>("film");
   const [query, setQuery] = useState("");
