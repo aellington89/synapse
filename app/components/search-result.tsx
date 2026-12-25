@@ -10,14 +10,25 @@ import { formatYear } from "@/lib/year";
  * There's no thumbnail (Phase 1 §4, Covers).
  *
  * One that's already in Synapse links to its page. One that matches titles added by hand lists
- * them, so search doesn't quietly make a duplicate. #7's part 11 makes Add as new add it, and lets
- * a new result be picked.
+ * them, so search doesn't quietly make a duplicate, and offers Add as new. Any other has Add.
  */
-export function SearchResultRow({ result }: { result: SearchResult }) {
-  const byHandId = useId();
+export function SearchResultRow({ result, ...add }: { result: SearchResult } & AddProps) {
+  const id = useId();
+  const byHandId = `${id}-by-hand`;
+  const titleId = `${id}-title`;
+  const yearId = `${id}-year`;
+  // Every row's button says the same, so each is described by its title and its year, which tells
+  // apart two films with one title.
+  const describedBy = result.year === null ? titleId : `${titleId} ${yearId}`;
   return (
     <li className="py-2">
-      <TitleAndYear id={result.existingNodeId} title={result.title} year={result.year} />
+      <TitleAndYear
+        id={result.existingNodeId}
+        title={result.title}
+        year={result.year}
+        titleId={titleId}
+        yearId={yearId}
+      />
       {result.subtitle && (
         <p className="text-sm wrap-anywhere text-muted-foreground">{result.subtitle}</p>
       )}
@@ -32,12 +43,56 @@ export function SearchResultRow({ result }: { result: SearchResult }) {
               </li>
             ))}
           </ul>
-          <Button variant="outline" size="sm" className="self-start">
-            Add as new
-          </Button>
+          <AddForm result={result} label="Add as new" describedBy={describedBy} {...add} />
+        </div>
+      )}
+      {!result.existingNodeId && result.byHandMatches.length === 0 && (
+        <div className="mt-2">
+          <AddForm result={result} label="Add" describedBy={describedBy} {...add} />
         </div>
       )}
     </li>
+  );
+}
+
+type AddProps = {
+  action: (formData: FormData) => void;
+  /** Called as the form is submitted, before its action. */
+  onPick: () => void;
+  /** While any result is being added. */
+  disabled: boolean;
+  /** While this one is. */
+  adding: boolean;
+};
+
+/**
+ * Adds a result. It posts only the source and the id: the server fetches the rest itself. `onPick`
+ * is the form's `onSubmit`, because a state set inside its action, a transition, wouldn't show
+ * until the action finished.
+ */
+function AddForm({
+  result,
+  label,
+  describedBy,
+  action,
+  onPick,
+  disabled,
+  adding,
+}: { result: SearchResult; label: string; describedBy: string } & AddProps) {
+  return (
+    <form action={action} onSubmit={onPick}>
+      <input type="hidden" name="source" value={result.source} />
+      <input type="hidden" name="externalId" value={result.externalId} />
+      <Button
+        type="submit"
+        variant="outline"
+        size="sm"
+        disabled={disabled}
+        aria-describedby={describedBy}
+      >
+        {adding ? "Adding…" : label}
+      </Button>
+    </form>
   );
 }
 
@@ -46,24 +101,34 @@ function TitleAndYear({
   id,
   title,
   year,
+  titleId,
+  yearId,
 }: {
   id: string | null;
   title: string;
   year: number | null;
+  titleId?: string;
+  yearId?: string;
 }) {
   // wrap-anywhere: a 500-character title with no spaces wraps rather than widening the page.
   const className = "min-w-0 flex-1 font-medium wrap-anywhere";
   return (
     <div className="flex items-baseline gap-4">
       {id ? (
-        <Link href={`/nodes/${id}`} className={`${className} underline underline-offset-4`}>
+        <Link
+          href={`/nodes/${id}`}
+          id={titleId}
+          className={`${className} underline underline-offset-4`}
+        >
           {title}
         </Link>
       ) : (
-        <span className={className}>{title}</span>
+        <span id={titleId} className={className}>
+          {title}
+        </span>
       )}
       {year !== null && (
-        <span className="shrink-0 text-sm text-muted-foreground tabular-nums">
+        <span id={yearId} className="shrink-0 text-sm text-muted-foreground tabular-nums">
           {formatYear(year)}
         </span>
       )}
