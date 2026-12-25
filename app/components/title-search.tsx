@@ -3,6 +3,7 @@
 import { useActionState, useEffect, useId, useMemo, useRef, useState } from "react";
 
 import { type Medium, MediumPicker, type SearchedMedium } from "@/components/medium-picker";
+import { NodeForm } from "@/components/node-form";
 import { SearchResultRow } from "@/components/search-result";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -43,17 +44,22 @@ type Outcome =
 const INITIAL_STATE: ActionState = { success: false, errors: {}, message: "" };
 
 /**
- * Finds a film or a TV series on TMDB as you type. Only the latest query's results are ever
- * shown: each keystroke, change of medium, and unmount cancels the search before it.
+ * What the Add page shows. It finds a film or a TV series on TMDB as you type. Only the latest
+ * query's results are ever shown: each keystroke, change of medium, and unmount cancels the search
+ * before it. Something else has the by-hand form, which Add by hand opens filled in.
  *
- * It takes the action that adds a result as a prop, so a test can pass a fake:
- * `addFromSearchAction` redirects to the title's page. One add runs at a time, whichever row it's
- * from, so its state is here rather than in the rows, which a new search replaces.
- *
- * #7's part 12b puts it on the Add page, with the by-hand form under Something else, where Add by
- * hand leads.
+ * It takes its actions as props, so a test can pass fakes. `action` adds a result
+ * (`addFromSearchAction`) and `byHandAction` saves the form (`createNodeAction`), and each
+ * redirects to the title's page. One result is added at a time, whichever row it's from, so that
+ * state is here rather than in the rows, which a new search replaces.
  */
-export function TitleSearch({ action }: { action: FormAction }) {
+export function TitleSearch({
+  action,
+  byHandAction,
+}: {
+  action: FormAction;
+  byHandAction: FormAction;
+}) {
   const guarded = useMemo(
     () => answeringFailures(action, { label: "TitleSearch", verb: "add" }),
     [action],
@@ -67,6 +73,8 @@ export function TitleSearch({ action }: { action: FormAction }) {
   const refusal = adding || state === stale ? "" : state.message;
   const [medium, setMedium] = useState<Medium>("film");
   const [query, setQuery] = useState("");
+  // What Add by hand fills the form in with. Choosing Something else opens it blank.
+  const [prefill, setPrefill] = useState<{ initialType: SearchedMedium; initialTitle: string }>();
   const [outcome, setOutcome] = useState<Outcome>({ status: "idle" });
   // The latest search, whether it's waiting out the debounce or in flight.
   const latest = useRef<AbortController>(null);
@@ -107,8 +115,14 @@ export function TitleSearch({ action }: { action: FormAction }) {
   }
 
   function changeMedium(next: Medium) {
+    setPrefill(undefined);
     setMedium(next);
     search(next, query, 0);
+  }
+
+  function addByHand(searched: SearchedMedium) {
+    changeMedium("other");
+    setPrefill({ initialType: searched, initialTitle: query.trim() });
   }
 
   function retry() {
@@ -124,7 +138,9 @@ export function TitleSearch({ action }: { action: FormAction }) {
   return (
     <div className="flex flex-col gap-5">
       <MediumPicker value={medium} onValueChange={changeMedium} />
-      {medium !== "other" && (
+      {medium === "other" ? (
+        <NodeForm action={byHandAction} {...prefill} />
+      ) : (
         <>
           <div className="flex flex-col gap-2">
             <Label htmlFor={fieldId}>Search TMDB</Label>
@@ -185,7 +201,7 @@ export function TitleSearch({ action }: { action: FormAction }) {
           {outcome.status !== "idle" && (
             <p className="text-sm text-muted-foreground">
               Can&apos;t find it?{" "}
-              <Button variant="link" className="h-auto p-0" onClick={() => changeMedium("other")}>
+              <Button variant="link" className="h-auto p-0" onClick={() => addByHand(medium)}>
                 Add by hand
               </Button>
             </p>

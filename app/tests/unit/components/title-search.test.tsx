@@ -1,7 +1,8 @@
 // The Add page's search, against a fake `fetch`: when it searches (AC1), what a result says (AC1,
 // AC3, AC5), that only the latest query's results are ever shown (AC2), and what it says while it
 // searches, finds nothing, or fails (AC6). Then, against a fake action, adding a result, and what
-// it says when the add is refused (AC4). The route is tests/integration/metadata-search.test.ts's,
+// it says when the add is refused (AC4), and the by-hand form under Something else (AC6), whose own
+// cases are node-form.test.tsx's. The route is tests/integration/metadata-search.test.ts's,
 // and the action tests/unit/lib/actions/metadata.test.ts's.
 //
 // The timers are fake, so the debounce is exact. user-event waits on real ones, so these cases
@@ -64,8 +65,11 @@ function result(fields: Partial<SearchResult> = {}): SearchResult {
 /** A failed action's answer: a successful one redirects instead. */
 const REFUSED: ActionState = { success: false, errors: {}, message: "Couldn't add. Try again." };
 
-function renderSearch(action: FormAction = async () => REFUSED) {
-  return render(<TitleSearch action={action} />);
+function renderSearch(
+  action: FormAction = async () => REFUSED,
+  byHandAction: FormAction = async () => REFUSED,
+) {
+  return render(<TitleSearch action={action} byHandAction={byHandAction} />);
 }
 
 const field = () => screen.getByRole("searchbox", { name: "Search TMDB" });
@@ -306,6 +310,50 @@ describe("what it says about a search (AC6)", () => {
     expect(sent[0].signal.aborted).toBe(true);
     expect(screen.queryByRole("searchbox")).toBeNull();
     expect(button("Add by hand")).toBeNull();
+  });
+});
+
+describe("adding by hand (AC6)", () => {
+  const title = () => screen.getByLabelText("Title");
+
+  it.each([
+    ["Film", "film"],
+    ["TV series", "tv"],
+  ])("Add by hand carries %s and the query into the form, and focuses Title", async (...row) => {
+    const [medium, nodeType] = row;
+    const action = vi.fn<FormAction>(async () => REFUSED);
+    const byHandAction = vi.fn<FormAction>(async () => REFUSED);
+    renderSearch(action, byHandAction);
+    await choose(medium);
+    await search(" dune ");
+    fireEvent.click(button("Add by hand")!);
+
+    expect(screen.getByLabelText("Type")).toHaveTextContent(medium);
+    expect(title()).toHaveValue("dune");
+    expect(title()).toHaveFocus();
+
+    await act(async () => void fireEvent.click(button("Add")!));
+    expect(Object.fromEntries(byHandAction.mock.calls[0][1])).toEqual({
+      type: nodeType,
+      title: "dune",
+      year: "",
+    });
+    expect(action).not.toHaveBeenCalled();
+  });
+
+  it("opens a blank form for Something else, and leaves focus on it", async () => {
+    renderSearch();
+    await choose("TV series");
+    await search("dune");
+    // Filled in by Add by hand first, which mustn't carry over.
+    fireEvent.click(button("Add by hand")!);
+    await choose("Film");
+
+    button("Something else")!.focus();
+    await choose("Something else");
+    expect(screen.getByLabelText("Type")).toHaveTextContent("Film");
+    expect(title()).toHaveValue("");
+    expect(button("Something else")).toHaveFocus();
   });
 });
 
@@ -550,6 +598,22 @@ describe("adding a result (AC4)", () => {
     expect(alert).toHaveTextContent(/^Couldn't add\. Try again\.$/);
     expect(button("Add")!.closest("form")).toContainElement(alert);
     expect(field()).toHaveFocus();
+  });
+
+  it("keeps a late refusal, and focus, out of the by-hand form", async () => {
+    const { action, release } = held();
+    renderSearch(action);
+    await search("dune");
+    await sent[0].answer([result()]);
+
+    try {
+      await click(button("Add")!);
+      fireEvent.click(button("Add by hand")!);
+    } finally {
+      await release();
+    }
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(screen.getByLabelText("Title")).toHaveFocus();
   });
 
   it.each([
