@@ -14,13 +14,15 @@ export type SearchedMedium = (typeof SEARCHED)[number];
 /** What you're adding: a medium to search for, or something to add by hand. */
 export type Medium = SearchedMedium | "other";
 
-/** Asks what you're adding. One is always chosen. */
+/** Asks what you're adding. One is always chosen, and `disabled` keeps it chosen. */
 export function MediumPicker({
   value,
   onValueChange,
+  disabled,
 }: {
   value: Medium;
   onValueChange: (next: Medium) => void;
+  disabled: boolean;
 }) {
   const labelId = useId();
   return (
@@ -33,6 +35,7 @@ export function MediumPicker({
         // The pressed fill alone is too faint to see in the light theme.
         className="**:aria-pressed:border-primary"
         aria-labelledby={labelId}
+        disabled={disabled}
         value={[value]}
         // Pressing the chosen one again gives an empty list, which is ignored, so it stays chosen.
         onValueChange={([next]) => next && onValueChange(next as Medium)}

@@ -48,21 +48,25 @@ const INITIAL_STATE: ActionState = { success: false, errors: {}, message: "" };
  *
  * `initialType` and `initialTitle` are what the fields start with, from a search that didn't find
  * the title. Given a title, the form takes focus as it appears, since what opened it has gone.
+ *
+ * `onPendingChange` is told when a save starts and when it's answered.
  */
 export function NodeForm({
   action,
   initialType = "film",
   initialTitle,
+  onPendingChange,
 }: {
   action: FormAction;
   initialType?: ByHandType;
   initialTitle?: string;
+  onPendingChange?: (pending: boolean) => void;
 }) {
   const guarded = useMemo(
     () => answeringFailures(action, { label: "NodeForm", verb: "save" }),
     [action],
   );
-  const [state, formAction] = useActionState(guarded, INITIAL_STATE);
+  const [state, formAction, pending] = useActionState(guarded, INITIAL_STATE);
   const [type, setType] = useState<ByHandType>(initialType);
   const [title, setTitle] = useState(initialTitle ?? "");
   const [year, setYear] = useState("");
@@ -83,6 +87,8 @@ export function NodeForm({
     year: `${id}-year`,
     yearHint: `${id}-year-hint`,
   };
+
+  useEffect(() => onPendingChange?.(pending), [onPendingChange, pending]);
 
   // When an answer arrives, focus its first field to fix, whose description reads out the
   // message, or else Add. Without this, focus is lost: disabling the focused Add while it saves

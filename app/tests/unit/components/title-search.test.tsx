@@ -65,6 +65,13 @@ function result(fields: Partial<SearchResult> = {}): SearchResult {
 /** A failed action's answer: a successful one redirects instead. */
 const REFUSED: ActionState = { success: false, errors: {}, message: "Couldn't add. Try again." };
 
+/** An action that answers once released. */
+function held() {
+  const { promise, resolve } = Promise.withResolvers<ActionState>();
+  const action = vi.fn<FormAction>(() => promise);
+  return { action, release: () => act(async () => resolve(REFUSED)) };
+}
+
 function renderSearch(
   action: FormAction = async () => REFUSED,
   byHandAction: FormAction = async () => REFUSED,
@@ -78,6 +85,9 @@ const wait = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms));
 const rows = () => screen.queryAllByRole("listitem").map((row) => row.textContent);
 const status = () => screen.getByRole("status");
 const button = (name: string) => screen.queryByRole("button", { name });
+/** What you're adding: Film, TV series, and Something else. */
+const media = () =>
+  within(screen.getByRole("group", { name: "What are you adding?" })).getAllByRole("button");
 const skeletons = () => document.querySelectorAll('[data-slot="skeleton-row"]');
 
 const FILM_DUNE = "/api/metadata/search?source=tmdb_movie&q=dune";
@@ -355,6 +365,26 @@ describe("adding by hand (AC6)", () => {
     expect(title()).toHaveValue("");
     expect(button("Something else")).toHaveFocus();
   });
+
+  it("keeps you on the form until its save is answered, so it can't be added from TMDB too", async () => {
+    const { action, release } = held();
+    renderSearch(undefined, action);
+    await search("dune");
+    fireEvent.click(button("Add by hand")!);
+
+    try {
+      await act(async () => void fireEvent.click(button("Add")!));
+      for (const medium of media()) expect(medium).toBeDisabled();
+      await choose("Film");
+      expect(title()).toHaveValue("dune");
+      expect(sent).toHaveLength(1);
+    } finally {
+      await release();
+    }
+    for (const medium of media()) expect(medium).toBeEnabled();
+    expect(screen.getByRole("alert")).toHaveTextContent(REFUSED.message);
+    expect(title()).toHaveValue("dune");
+  });
 });
 
 describe("what Synapse already holds", () => {
@@ -417,13 +447,6 @@ describe("adding a result (AC4)", () => {
   const labels = () => adds().map((add) => add.textContent);
   const click = (add: HTMLElement) => act(async () => void fireEvent.click(add));
 
-  /** An action that answers once released. */
-  function held() {
-    const { promise, resolve } = Promise.withResolvers<ActionState>();
-    const action = vi.fn<FormAction>(() => promise);
-    return { action, release: () => act(async () => resolve(REFUSED)) };
-  }
-
   it.each([
     ["Add", "Film", { source: "tmdb_movie", externalId: "11" }, []],
     ["Add as new", "TV series", { source: "tmdb_tv", externalId: "12" }, BY_HAND],
@@ -481,16 +504,10 @@ describe("adding a result (AC4)", () => {
       await sent[1].answer([result({ externalId: "2" }), result({ externalId: "1" })]);
       expect(labels()).toEqual(["Add", "Adding…"]);
       for (const add of adds()) expect(add).toBeDisabled();
-
-      // A series can have the picked film's id.
-      await choose("TV series");
-      await sent[2].answer([result({ source: "tmdb_tv", externalId: "1" })]);
-      expect(labels()).toEqual(["Add"]);
-      expect(button("Add")).toBeDisabled();
     } finally {
       await release();
     }
-    expect(button("Add")).toBeEnabled();
+    for (const add of adds()) expect(add).toBeEnabled();
   });
 
   it("describes each button by its result's title and year", async () => {
@@ -603,7 +620,7 @@ describe("adding a result (AC4)", () => {
     expect(field()).toHaveFocus();
   });
 
-  it("keeps a late refusal, and focus, out of the by-hand form", async () => {
+  it("keeps you on the search until the add is answered, so it can't be saved by hand too", async () => {
     const { action, release } = held();
     renderSearch(action);
     await search("dune");
@@ -611,13 +628,14 @@ describe("adding a result (AC4)", () => {
 
     try {
       await click(button("Add")!);
+      for (const medium of media()) expect(medium).toBeDisabled();
       await choose("Something else");
-      screen.getByLabelText("Title").focus();
+      expect(field()).toBeVisible();
     } finally {
       await release();
     }
-    expect(screen.queryByRole("alert")).toBeNull();
-    expect(screen.getByLabelText("Title")).toHaveFocus();
+    for (const medium of media()) expect(medium).toBeEnabled();
+    expect(screen.getByRole("alert")).toHaveTextContent(REFUSED.message);
   });
 
   it.each([

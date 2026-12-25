@@ -115,6 +115,8 @@ test("Add is disabled while it saves, and a double click saves once (AC3)", asyn
   await page.getByRole("button", { name: "Add", exact: true }).dblclick();
 
   await expect(page.getByRole("button", { name: "Adding…", exact: true })).toBeDisabled();
+  // Nor can the same title be added from a search meanwhile (#7).
+  await expect(page.getByRole("button", { name: "Film", exact: true })).toBeDisabled();
   await page.getByLabel("Title", { exact: true }).press("Enter");
   release();
   await expect(page).toHaveURL(NODE_PAGE);

@@ -51,7 +51,8 @@ const INITIAL_STATE: ActionState = { success: false, errors: {}, message: "" };
  * It takes its actions as props, so a test can pass fakes. `action` adds a result
  * (`addFromSearchAction`) and `byHandAction` saves the form (`createNodeAction`), and each
  * redirects to the title's page. One result is added at a time, whichever row it's from, so that
- * state is here rather than in the rows, which a new search replaces.
+ * state is here rather than in the rows, which a new search replaces. While either action is
+ * pending, the medium can't change, or the same title could be saved from TMDB and by hand.
  */
 export function TitleSearch({
   action,
@@ -65,6 +66,7 @@ export function TitleSearch({
     [action],
   );
   const [state, formAction, adding] = useActionState(guarded, INITIAL_STATE);
+  const [savingByHand, setSavingByHand] = useState(false);
   const [picked, setPicked] = useState<SearchResult>();
   // The answer whose message a change of query or medium has made stale.
   const [stale, setStale] = useState(INITIAL_STATE);
@@ -137,9 +139,9 @@ export function TitleSearch({
 
   return (
     <div className="flex flex-col gap-5">
-      <MediumPicker value={medium} onValueChange={changeMedium} />
+      <MediumPicker value={medium} onValueChange={changeMedium} disabled={adding || savingByHand} />
       {medium === "other" ? (
-        <NodeForm action={byHandAction} {...prefill} />
+        <NodeForm action={byHandAction} onPendingChange={setSavingByHand} {...prefill} />
       ) : (
         <>
           <div className="flex flex-col gap-2">
