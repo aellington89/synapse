@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { useId } from "react";
+import { type Ref, useId } from "react";
 
 import { Button } from "@/components/ui/button";
 import type { SearchResult } from "@/lib/metadata/types";
@@ -18,8 +18,10 @@ export function SearchResultRow({ result, ...add }: { result: SearchResult } & A
   const titleId = `${id}-title`;
   const yearId = `${id}-year`;
   // Every row's button says the same, so each is described by its title and its year, which tells
-  // apart two films with one title.
-  const describedBy = result.year === null ? titleId : `${titleId} ${yearId}`;
+  // apart two films with one title. The picked one's refusal joins them.
+  const describedBy = [titleId, result.year !== null && yearId, add.refusalId]
+    .filter(Boolean)
+    .join(" ");
   return (
     <li className="py-2">
       <TitleAndYear
@@ -63,6 +65,10 @@ type AddProps = {
   disabled: boolean;
   /** While this one is. */
   adding: boolean;
+  /** The add button's, given to the picked result. */
+  buttonRef?: Ref<HTMLButtonElement>;
+  /** The message that says why adding this one was refused, while it shows. */
+  refusalId?: string;
 };
 
 /**
@@ -78,12 +84,14 @@ function AddForm({
   onPick,
   disabled,
   adding,
+  buttonRef,
 }: { result: SearchResult; label: string; describedBy: string } & AddProps) {
   return (
     <form action={action} onSubmit={onPick}>
       <input type="hidden" name="source" value={result.source} />
       <input type="hidden" name="externalId" value={result.externalId} />
       <Button
+        ref={buttonRef}
         type="submit"
         variant="outline"
         size="sm"
