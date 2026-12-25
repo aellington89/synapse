@@ -511,7 +511,7 @@ describe("adding a result (AC4)", () => {
     expect(first).toHaveFocus();
   });
 
-  it("shows a refusal that arrives after you've typed on, and leaves focus in the field", async () => {
+  it("names the title in a refusal that arrives after you've typed on, and leaves focus in the field", async () => {
     const { action, release } = held();
     renderSearch(action);
     await search("dune");
@@ -520,12 +520,12 @@ describe("adding a result (AC4)", () => {
     try {
       await click(button("Add")!);
       field().focus();
-      await search("dune 2");
-      await sent[1].answer([result()]);
+      await search("alien");
+      await sent[1].answer([result({ externalId: "348", title: "Alien" })]);
     } finally {
       await release();
     }
-    expect(screen.getByRole("alert")).toHaveTextContent(REFUSED.message);
+    expect(screen.getByRole("alert")).toHaveTextContent(/^Dune: Couldn't add\. Try again\.$/);
     expect(field()).toHaveFocus();
   });
 
@@ -562,7 +562,7 @@ describe("adding a result (AC4)", () => {
     } finally {
       await release();
     }
-    expect(screen.getByRole("alert")).toHaveTextContent(REFUSED.message);
+    expect(screen.getByRole("alert")).toHaveTextContent(/^Couldn't add\. Try again\.$/);
     expect(first).toHaveAccessibleDescription("Dune 2021");
     expect(second).toHaveAccessibleDescription("Dune 1984 Couldn't add. Try again.");
   });
