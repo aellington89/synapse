@@ -45,15 +45,26 @@ const INITIAL_STATE: ActionState = { success: false, errors: {}, message: "" };
  * The fields are controlled, so React's reset of a form after its action never clears what was
  * typed, and the hidden `type` input posts what the select shows. Year is only on the form for a
  * title: changing to an entity or a universe clears it, and the form then posts no year.
+ *
+ * `initialType` and `initialTitle` are what the fields start with, from a search that didn't find
+ * the title. Given a title, the form takes focus as it appears, since what opened it has gone.
  */
-export function NodeForm({ action }: { action: FormAction }) {
+export function NodeForm({
+  action,
+  initialType = "film",
+  initialTitle,
+}: {
+  action: FormAction;
+  initialType?: ByHandType;
+  initialTitle?: string;
+}) {
   const guarded = useMemo(
     () => answeringFailures(action, { label: "NodeForm", verb: "save" }),
     [action],
   );
   const [state, formAction] = useActionState(guarded, INITIAL_STATE);
-  const [type, setType] = useState<ByHandType>("film");
-  const [title, setTitle] = useState("");
+  const [type, setType] = useState<ByHandType>(initialType);
+  const [title, setTitle] = useState(initialTitle ?? "");
   const [year, setYear] = useState("");
   // The fields whose messages in `answer` a change of type has made stale, hidden until the next
   // answer. Without this, Year's message came back with the field, on a blank year.
@@ -137,6 +148,7 @@ export function NodeForm({ action }: { action: FormAction }) {
           value={title}
           onChange={(event) => setTitle(event.target.value)}
           autoComplete="off"
+          autoFocus={initialTitle !== undefined}
           {...fieldAria(ids.title, errors.title)}
         />
         <FieldError id={ids.title} messages={errors.title} />

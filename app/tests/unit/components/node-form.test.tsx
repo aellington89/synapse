@@ -79,6 +79,20 @@ describe("NodeForm", () => {
     ]);
   });
 
+  it("starts on the type and title it's given, with focus on Title, and posts them (#7, AC6)", async () => {
+    const user = userEvent.setup();
+    const action = answering();
+    render(<NodeForm action={action} initialType="tv" initialTitle="Dark" />);
+
+    expect(screen.getByLabelText("Type")).toHaveTextContent("TV series");
+    expect(screen.getByLabelText("Title")).toHaveValue("Dark");
+    expect(screen.getByLabelText("Title")).toHaveFocus();
+
+    await user.click(screen.getByRole("button", { name: "Add" }));
+    await waitFor(() => expect(action).toHaveBeenCalledOnce());
+    expect(posted(action)).toEqual({ type: "tv", title: "Dark", year: "" });
+  });
+
   it("asks a person for a Name and no Year, and clears Year on the way (AC1)", async () => {
     const { user } = renderForm();
     await user.type(screen.getByLabelText("Year"), "1999");
