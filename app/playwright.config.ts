@@ -18,9 +18,16 @@ assertTestDatabase(process.env, "End-to-end tests");
 // Not 3002, the port `npm run dev`, `npm start`, and the synapse-app container bind: a suite
 // there would test that server instead of the build under test. Not 3100 either, finance-stack's
 // suite (finance-stack/app/playwright.config.ts). Outside CI, `webServer` reuses a server it
-// finds on this port, so set E2E_PORT if something else already holds 3102.
+// finds on this port, so set E2E_PORT if something else already holds 3102. It keeps that
+// server's own settings, so the search cases fail on one that isn't pointed at the stub below.
 const PORT = Number(process.env.E2E_PORT ?? 3102);
 const BASE_URL = `http://127.0.0.1:${PORT}`;
+
+// The stand-in for TMDB (e2e/support/provider-stub.ts), on the next port, with a token of its own:
+// it refuses any other, as TMDB does. These outrank app/.env.local, so the suite never sends TMDB
+// a request, or your token to anyone, and runs the same in CI, which has none.
+const STUB_URL = `http://127.0.0.1:${PORT + 1}`;
+const STUB_TOKEN = "provider-stub-token";
 
 export default defineConfig({
   testDir: "./e2e",
@@ -42,12 +49,26 @@ export default defineConfig({
   // that standalone wants server.js, then serves the same build: running server.js would need
   // .next/static copied in, which is the Dockerfile's job. Readiness is /api/health, which
   // answers 503 until the database does, so the suite needs Postgres up and migrated.
-  webServer: {
-    command: `npm run build && npx next start -H 127.0.0.1 -p ${PORT}`,
-    url: `${BASE_URL}/api/health`,
-    reuseExistingServer: !process.env.CI,
-    timeout: 300_000,
-    stdout: "pipe",
-    stderr: "pipe",
-  },
+  //
+  // The stub starts first, and is never reused: it starts at once, and one left running could be
+  // serving older code.
+  webServer: [
+    {
+      name: "stub",
+      command: "npx tsx e2e/support/provider-stub.ts",
+      url: STUB_URL,
+      env: { STUB_PORT: String(PORT + 1), STUB_TOKEN },
+      reuseExistingServer: false,
+    },
+    {
+      name: "app",
+      command: `npm run build && npx next start -H 127.0.0.1 -p ${PORT}`,
+      url: `${BASE_URL}/api/health`,
+      env: { TMDB_READ_TOKEN: STUB_TOKEN, TMDB_API_URL: STUB_URL, TMDB_IMAGE_URL: STUB_URL },
+      reuseExistingServer: !process.env.CI,
+      timeout: 300_000,
+      stdout: "pipe",
+      stderr: "pipe",
+    },
+  ],
 });
