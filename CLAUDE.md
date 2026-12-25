@@ -97,8 +97,8 @@ Conventions:
 - Node 26, in CI and the images. TypeScript is held on `~6.0` and ESLint on `^9`,
   for the reasons in `app/package.json`'s `//typescript` and `//eslint` notes.
 - Ports: 3002 for `npm run dev`, `npm start`, and the app container, so stop `synapse-app`
-  (`docker compose stop app`) before `npm run dev`; 3102 for the end-to-end suite; 5434 for
-  Postgres, on loopback.
+  (`docker compose stop app`) before `npm run dev`; 3102 for the end-to-end suite, and
+  3103 for its stand-in for TMDB; 5434 for Postgres, on loopback.
 - Local development and the tests use `synapse_test`, through `app/.env.local` (from
   `app/.env.local.example`), never `synapse`.
 - A constraint test asserts the SQLSTATE and `DatabaseError.constraint`, sets up its row so only
