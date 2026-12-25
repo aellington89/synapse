@@ -50,29 +50,43 @@ const INITIAL_STATE: ActionState = { success: false, errors: {}, message: "" };
  * `addFromSearchAction` redirects to the title's page. One add runs at a time, whichever row it's
  * from, so its state is here rather than in the rows, which a new search replaces.
  *
- * #7's part 12 puts it on the Add page, with the by-hand form under Something else, where Add by
- * hand leads, and shows why an add was refused.
+ * #7's part 12b puts it on the Add page, with the by-hand form under Something else, where Add by
+ * hand leads.
  */
 export function TitleSearch({ action }: { action: FormAction }) {
   const guarded = useMemo(
     () => answeringFailures(action, { label: "TitleSearch", verb: "add" }),
     [action],
   );
-  const [, formAction, adding] = useActionState(guarded, INITIAL_STATE);
-  // The result last picked, by `resultKey`.
-  const [picked, setPicked] = useState<string>();
+  const [state, formAction, adding] = useActionState(guarded, INITIAL_STATE);
+  const [picked, setPicked] = useState<SearchResult>();
+  // The answer whose message a change of query or medium has made stale.
+  const [stale, setStale] = useState(INITIAL_STATE);
+  // Hidden during the next add too: it would describe the newly picked button, and the same message
+  // twice in a row wouldn't be read out again.
+  const refusal = adding || state === stale ? "" : state.message;
   const [medium, setMedium] = useState<Medium>("film");
   const [query, setQuery] = useState("");
   const [outcome, setOutcome] = useState<Outcome>({ status: "idle" });
   // The latest search, whether it's waiting out the debounce or in flight.
   const latest = useRef<AbortController>(null);
   const fieldRef = useRef<HTMLInputElement>(null);
+  const pickedRef = useRef<HTMLButtonElement>(null);
   const fieldId = useId();
 
   useEffect(() => () => latest.current?.abort(), []);
 
+  // When an answer arrives, focus goes back to the picked button, since disabling it sent focus to
+  // <body>. Focus that's anywhere else stays, such as in the field when you've typed on.
+  useEffect(() => {
+    if (state !== INITIAL_STATE && document.activeElement === document.body) {
+      pickedRef.current?.focus();
+    }
+  }, [state]);
+
   function search(nextMedium: Medium, nextQuery: string, delay: number) {
     latest.current?.abort();
+    setStale(state);
     const q = nextQuery.trim();
     // Counted in code points, as the server counts them.
     if (nextMedium === "other" || [...q].length < MIN_QUERY_LENGTH) {
@@ -104,6 +118,8 @@ export function TitleSearch({ action }: { action: FormAction }) {
   }
 
   const results = outcome.status === "found" ? outcome.results : [];
+  const isPicked = (result: SearchResult) =>
+    picked !== undefined && resultKey(picked) === resultKey(result);
 
   return (
     <div className="flex flex-col gap-5">
@@ -151,12 +167,20 @@ export function TitleSearch({ action }: { action: FormAction }) {
                   key={result.externalId}
                   result={result}
                   action={formAction}
-                  onPick={() => setPicked(resultKey(result))}
+                  onPick={() => setPicked(result)}
                   disabled={adding}
-                  adding={adding && picked === resultKey(result)}
+                  adding={adding && isPicked(result)}
+                  buttonRef={isPicked(result) ? pickedRef : undefined}
+                  refusal={isPicked(result) ? refusal : ""}
                 />
               ))}
             </ul>
+          )}
+          {/* The picked row shows it, unless a new search has replaced that row. */}
+          {refusal && picked && !results.some(isPicked) && (
+            <p role="alert" className="text-sm wrap-anywhere text-destructive">
+              {picked.title}: {refusal}
+            </p>
           )}
           {outcome.status !== "idle" && (
             <p className="text-sm text-muted-foreground">

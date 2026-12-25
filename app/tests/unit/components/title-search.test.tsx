@@ -1,8 +1,8 @@
 // The Add page's search, against a fake `fetch`: when it searches (AC1), what a result says (AC1,
 // AC3, AC5), that only the latest query's results are ever shown (AC2), and what it says while it
-// searches, finds nothing, or fails (AC6). Then, against a fake action, adding a result (AC4). The
-// route is tests/integration/metadata-search.test.ts's, and the action
-// tests/unit/lib/actions/metadata.test.ts's.
+// searches, finds nothing, or fails (AC6). Then, against a fake action, adding a result, and what
+// it says when the add is refused (AC4). The route is tests/integration/metadata-search.test.ts's,
+// and the action tests/unit/lib/actions/metadata.test.ts's.
 //
 // The timers are fake, so the debounce is exact. user-event waits on real ones, so these cases
 // type and click with fireEvent.
@@ -456,7 +456,7 @@ describe("adding a result (AC4)", () => {
     expect(third).toHaveAccessibleDescription("Dune Drifter");
   });
 
-  it("keeps the results when the action can't answer", async () => {
+  it("says the add failed, and keeps the results, when the action can't answer", async () => {
     const unreachable = new TypeError("Failed to fetch");
     const log = vi.spyOn(console, "error").mockImplementation(() => {});
     renderSearch(() => Promise.reject(unreachable));
@@ -464,6 +464,7 @@ describe("adding a result (AC4)", () => {
     await sent[0].answer([result()]);
 
     await click(button("Add")!);
+    expect(screen.getByRole("alert")).toHaveTextContent(REFUSED.message);
     expect(rows()).toHaveLength(1);
     expect(button("Add")).toBeEnabled();
     expect(log).toHaveBeenCalledExactlyOnceWith(
@@ -471,5 +472,121 @@ describe("adding a result (AC4)", () => {
       unreachable,
     );
     log.mockRestore();
+  });
+
+  it("says why an add was refused, in the picked row and on its button alone", async () => {
+    renderSearch();
+    await search("dune");
+    await sent[0].answer([
+      result({ externalId: "1" }),
+      result({ externalId: "2", year: 1984, byHandMatches: BY_HAND }),
+    ]);
+    expect(screen.queryByRole("alert")).toBeNull();
+
+    await click(button("Add as new")!);
+    const alert = screen.getByRole("alert");
+    expect(alert).toHaveTextContent(/^Couldn't add\. Try again\.$/);
+    expect(button("Add as new")!.closest("form")).toContainElement(alert);
+    expect(button("Add as new")).toHaveAccessibleDescription("Dune 1984 Couldn't add. Try again.");
+    expect(button("Add")).toHaveAccessibleDescription("Dune 2021");
+  });
+
+  it("moves focus back to the picked button when the add lost it", async () => {
+    const { action, release } = held();
+    renderSearch(action);
+    await search("dune");
+    await sent[0].answer([result({ externalId: "1" }), result({ externalId: "2" })]);
+
+    const [first] = adds();
+    try {
+      first.focus();
+      await click(first);
+      // As Chromium does to a focused button that's disabled. jsdom keeps focus on it.
+      first.blur();
+      expect(document.body).toHaveFocus();
+    } finally {
+      await release();
+    }
+    expect(first).toHaveFocus();
+  });
+
+  it("names the title in a refusal that arrives after you've typed on, and leaves focus in the field", async () => {
+    const { action, release } = held();
+    renderSearch(action);
+    await search("dune");
+    await sent[0].answer([result()]);
+
+    try {
+      await click(button("Add")!);
+      field().focus();
+      await search("alien");
+      await sent[1].answer([result({ externalId: "348", title: "Alien" })]);
+    } finally {
+      await release();
+    }
+    // Below the results, since its row is gone.
+    const alert = screen.getByRole("alert");
+    expect(alert).toHaveTextContent(/^Dune: Couldn't add\. Try again\.$/);
+    const list = screen.getByRole("list", { name: "Results" });
+    expect(list.compareDocumentPosition(alert)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+    expect(field()).toHaveFocus();
+  });
+
+  it("shows a late refusal in the picked row when a new search lists it too", async () => {
+    const { action, release } = held();
+    renderSearch(action);
+    await search("dune");
+    await sent[0].answer([result()]);
+
+    try {
+      await click(button("Add")!);
+      field().focus();
+      await search("dune 2021");
+      await sent[1].answer([result()]);
+    } finally {
+      await release();
+    }
+    const alert = screen.getByRole("alert");
+    expect(alert).toHaveTextContent(/^Couldn't add\. Try again\.$/);
+    expect(button("Add")!.closest("form")).toContainElement(alert);
+    expect(field()).toHaveFocus();
+  });
+
+  it.each([
+    ["query", async () => search("dune 2"), async () => search("dune")],
+    ["medium", async () => choose("TV series"), async () => choose("Film")],
+  ])("hides a refusal once the %s changes, for good", async (_, change, changeBack) => {
+    renderSearch();
+    await search("dune");
+    await sent[0].answer([result()]);
+    await click(button("Add")!);
+    expect(screen.getByRole("alert")).toBeVisible();
+
+    await change();
+    expect(screen.queryByRole("alert")).toBeNull();
+    await changeBack();
+    await sent[2].answer([result()]);
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(button("Add")).toHaveAccessibleDescription("Dune 2021");
+  });
+
+  it("hides a refusal while another result is added, then shows that one's", async () => {
+    const { action, release } = held();
+    action.mockResolvedValueOnce({ ...REFUSED });
+    renderSearch(action);
+    await search("dune");
+    await sent[0].answer([result({ externalId: "1" }), result({ externalId: "2", year: 1984 })]);
+    const [first, second] = adds();
+    await click(first);
+
+    try {
+      await click(second);
+      expect(screen.queryByRole("alert")).toBeNull();
+    } finally {
+      await release();
+    }
+    expect(screen.getByRole("alert")).toHaveTextContent(/^Couldn't add\. Try again\.$/);
+    expect(first).toHaveAccessibleDescription("Dune 2021");
+    expect(second).toHaveAccessibleDescription("Dune 1984 Couldn't add. Try again.");
   });
 });

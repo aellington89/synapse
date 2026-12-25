@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { useId } from "react";
+import { type Ref, useId } from "react";
 
 import { Button } from "@/components/ui/button";
 import type { SearchResult } from "@/lib/metadata/types";
@@ -17,9 +17,13 @@ export function SearchResultRow({ result, ...add }: { result: SearchResult } & A
   const byHandId = `${id}-by-hand`;
   const titleId = `${id}-title`;
   const yearId = `${id}-year`;
+  const refusalId = `${id}-refusal`;
   // Every row's button says the same, so each is described by its title and its year, which tells
-  // apart two films with one title.
-  const describedBy = result.year === null ? titleId : `${titleId} ${yearId}`;
+  // apart two films with one title. A refusal joins them.
+  const describedBy = [titleId, result.year !== null && yearId, add.refusal && refusalId]
+    .filter(Boolean)
+    .join(" ");
+  const form = { result, describedBy, refusalId, ...add };
   return (
     <li className="py-2">
       <TitleAndYear
@@ -43,12 +47,12 @@ export function SearchResultRow({ result, ...add }: { result: SearchResult } & A
               </li>
             ))}
           </ul>
-          <AddForm result={result} label="Add as new" describedBy={describedBy} {...add} />
+          <AddForm label="Add as new" {...form} />
         </div>
       )}
       {!result.existingNodeId && result.byHandMatches.length === 0 && (
         <div className="mt-2">
-          <AddForm result={result} label="Add" describedBy={describedBy} {...add} />
+          <AddForm label="Add" {...form} />
         </div>
       )}
     </li>
@@ -63,6 +67,10 @@ type AddProps = {
   disabled: boolean;
   /** While this one is. */
   adding: boolean;
+  /** The add button's, given to the picked result. */
+  buttonRef?: Ref<HTMLButtonElement>;
+  /** Why adding this one was refused, or blank. */
+  refusal: string;
 };
 
 /**
@@ -78,12 +86,21 @@ function AddForm({
   onPick,
   disabled,
   adding,
-}: { result: SearchResult; label: string; describedBy: string } & AddProps) {
+  buttonRef,
+  refusal,
+  refusalId,
+}: {
+  result: SearchResult;
+  label: string;
+  describedBy: string;
+  refusalId: string;
+} & AddProps) {
   return (
-    <form action={action} onSubmit={onPick}>
+    <form action={action} onSubmit={onPick} className="flex flex-col items-start gap-1">
       <input type="hidden" name="source" value={result.source} />
       <input type="hidden" name="externalId" value={result.externalId} />
       <Button
+        ref={buttonRef}
         type="submit"
         variant="outline"
         size="sm"
@@ -92,6 +109,11 @@ function AddForm({
       >
         {adding ? "Adding…" : label}
       </Button>
+      {refusal && (
+        <p id={refusalId} role="alert" className="text-sm text-destructive">
+          {refusal}
+        </p>
+      )}
     </form>
   );
 }
