@@ -207,5 +207,8 @@ test("a refused search result says why, and Add by hand takes the query along (#
 
   await expect(page.getByLabel("Title", { exact: true })).toBeFocused();
   await expect(page.getByLabel("Title", { exact: true })).toHaveValue("dune");
-  await expect(page.getByLabel("Type", { exact: true })).toContainText("Film");
+  // Its own element, since the trigger's text also holds Base UI's ▼.
+  await expect(
+    page.getByLabel("Type", { exact: true }).getByText("Film", { exact: true }),
+  ).toBeVisible();
 });
