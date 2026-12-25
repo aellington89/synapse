@@ -66,8 +66,8 @@ Everything is published on loopback only, so nothing is reachable from another m
 | `migrate`  | `synapse-migrate`  | None: it runs, then exits |
 | `app`      | `synapse-app`      | `127.0.0.1:3002`          |
 
-The end-to-end tests serve their own build on port 3102 (`E2E_PORT`). Sign-in (#44) will
-publish the app for the trusted network.
+The end-to-end tests serve their own build on port 3102 (`E2E_PORT`), and a stand-in for TMDB on
+the next one. Sign-in (#44) will publish the app for the trusted network.
 
 ## Running beside finance-stack
 

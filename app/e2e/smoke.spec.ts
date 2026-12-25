@@ -24,6 +24,31 @@ test("the theme toggle switches to dark from the keyboard", async ({ page }) => 
   await expect(page.locator("html")).toHaveClass(/\bdark\b/);
 });
 
+test("the header opens About, which credits TMDB as its terms require (#7, AC9)", async ({
+  page,
+}) => {
+  await page.goto("/");
+
+  await page.getByRole("banner").getByRole("link", { name: "About" }).click();
+
+  await expect(page).toHaveURL("/about");
+  const main = page.getByRole("main");
+  const logo = main.getByRole("img", { name: "TMDB" });
+  await expect(logo).toBeVisible();
+  // Loaded, since a broken image is visible too, as its alt text.
+  await expect.poll(() => logo.evaluate((img: HTMLImageElement) => img.naturalWidth)).not.toBe(0);
+  await expect(
+    main.getByText(
+      "This product uses TMDB and the TMDB APIs but is not endorsed, certified, or otherwise approved by TMDB.",
+      { exact: true },
+    ),
+  ).toBeVisible();
+  await expect(main.getByRole("link", { name: "themoviedb.org" })).toHaveAttribute(
+    "href",
+    "https://www.themoviedb.org",
+  );
+});
+
 test("GET /api/health answers ok", async ({ request }) => {
   const response = await request.get("/api/health");
 
