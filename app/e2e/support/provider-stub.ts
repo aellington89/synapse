@@ -72,6 +72,9 @@ function details(kind: Kind, id: string, append: string | null) {
 function answer(url: URL, authorization: string | undefined): [number, unknown] {
   // Playwright's readiness check.
   if (url.pathname === "/") return [200, {}];
+  // Before the token's 401, which Playwright counts as ready: a second suite, on this port, would
+  // take this for its app's health check.
+  if (!url.pathname.startsWith("/3/")) return [404, {}];
   if (authorization !== `Bearer ${process.env.STUB_TOKEN}`) return [401, {}];
 
   const [, first, last] = /^\/3\/(search|movie|tv)\/(\w+)$/.exec(url.pathname) ?? [];

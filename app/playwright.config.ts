@@ -18,14 +18,15 @@ assertTestDatabase(process.env, "End-to-end tests");
 // Not 3002, the port `npm run dev`, `npm start`, and the synapse-app container bind: a suite
 // there would test that server instead of the build under test. Not 3100 either, finance-stack's
 // suite (finance-stack/app/playwright.config.ts). Outside CI, `webServer` reuses a server it
-// finds on this port, so set E2E_PORT if something else already holds 3102. It keeps that
-// server's own settings, so the search cases fail on one that isn't pointed at the stub below.
+// finds on this port, so set E2E_PORT if something else already holds 3102, or 3103, which the stub
+// below takes.
 const PORT = Number(process.env.E2E_PORT ?? 3102);
 const BASE_URL = `http://127.0.0.1:${PORT}`;
 
 // The stand-in for TMDB (e2e/support/provider-stub.ts), on the next port, with a token of its own:
-// it refuses any other, as TMDB does. These outrank app/.env.local, so the suite never sends TMDB
-// a request, or your token to anyone, and runs the same in CI, which has none.
+// it refuses any other, as TMDB does. These outrank app/.env.local, so a server the suite starts
+// never sends TMDB a request, or your token to anyone, and runs the same in CI, which has none. A
+// server it reuses keeps its own settings: one with your token searches TMDB, and those cases fail.
 const STUB_URL = `http://127.0.0.1:${PORT + 1}`;
 const STUB_TOKEN = "provider-stub-token";
 

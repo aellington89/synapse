@@ -33,7 +33,10 @@ test("the header opens About, which credits TMDB as its terms require (#7, AC9)"
 
   await expect(page).toHaveURL("/about");
   const main = page.getByRole("main");
-  await expect(main.getByRole("img", { name: "TMDB" })).toBeVisible();
+  const logo = main.getByRole("img", { name: "TMDB" });
+  await expect(logo).toBeVisible();
+  // Loaded, since a broken image is visible too, as its alt text.
+  await expect.poll(() => logo.evaluate((img: HTMLImageElement) => img.naturalWidth)).not.toBe(0);
   await expect(
     main.getByText(
       "This product uses TMDB and the TMDB APIs but is not endorsed, certified, or otherwise approved by TMDB.",

@@ -36,7 +36,8 @@ test("a film search shows each result's year and directors, and no image (AC1)",
     `The Matrix Revisited ${RUN}2001Josh OreckAdd`,
     `Making The Matrix ${RUN}1999Add`,
   ]);
-  await expect(page.getByRole("main").getByRole("img")).toHaveCount(0);
+  // By element, since an image with a blank alt has no img role.
+  await expect(page.getByRole("main").locator("img")).toHaveCount(0);
 });
 
 test("a TV series search shows each result's year and creators (AC1)", async ({ page }) => {
