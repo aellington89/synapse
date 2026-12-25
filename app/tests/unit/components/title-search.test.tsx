@@ -455,6 +455,8 @@ describe("adding a result (AC4)", () => {
       await click(second);
       expect(labels()).toEqual(["Add", "Adding…", "Add as new"]);
       for (const add of adds()) expect(add).toBeDisabled();
+      // Saving it by hand as well would add it twice.
+      expect(button("Add by hand")).toBeDisabled();
       await click(second);
     } finally {
       // React holds every later transition, the next cases' included, until this one finishes.
@@ -463,6 +465,7 @@ describe("adding a result (AC4)", () => {
 
     expect(labels()).toEqual(["Add", "Add", "Add as new"]);
     for (const add of adds()) expect(add).toBeEnabled();
+    expect(button("Add by hand")).toBeEnabled();
     expect(action).toHaveBeenCalledOnce();
   });
 
@@ -608,7 +611,8 @@ describe("adding a result (AC4)", () => {
 
     try {
       await click(button("Add")!);
-      fireEvent.click(button("Add by hand")!);
+      await choose("Something else");
+      screen.getByLabelText("Title").focus();
     } finally {
       await release();
     }

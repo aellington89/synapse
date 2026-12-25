@@ -147,6 +147,10 @@ export function NodeForm({
           name="title"
           value={title}
           onChange={(event) => setTitle(event.target.value)}
+          // Enter held on the button that opened the form repeats here, and would save it at once.
+          onKeyDown={(event) => {
+            if (event.key === "Enter" && event.repeat) event.preventDefault();
+          }}
           autoComplete="off"
           autoFocus={initialTitle !== undefined}
           {...fieldAria(ids.title, errors.title)}

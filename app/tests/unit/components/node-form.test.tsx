@@ -3,7 +3,7 @@
 // the input (AC2, AC4). The real action is tests/unit/lib/actions/nodes.test.ts's, and the real
 // round trip is e2e/add.spec.ts's.
 
-import { act, render, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent, { type UserEvent } from "@testing-library/user-event";
 import { UnrecognizedActionError } from "next/dist/client/components/unrecognized-action-error";
 import { describe, expect, it, vi } from "vitest";
@@ -91,6 +91,16 @@ describe("NodeForm", () => {
     await user.click(screen.getByRole("button", { name: "Add" }));
     await waitFor(() => expect(action).toHaveBeenCalledOnce());
     expect(posted(action)).toEqual({ type: "tv", title: "Dark", year: "" });
+  });
+
+  it("ignores Enter still held from opening it, which would save at once (#7, AC6)", () => {
+    render(<NodeForm action={answering()} initialTitle="Dark" />);
+    // fireEvent gives false when the key's default, submitting the form, was prevented.
+    const enter = (repeat: boolean) =>
+      fireEvent.keyDown(screen.getByLabelText("Title"), { key: "Enter", repeat });
+
+    expect(enter(true)).toBe(false);
+    expect(enter(false)).toBe(true);
   });
 
   it("asks a person for a Name and no Year, and clears Year on the way (AC1)", async () => {

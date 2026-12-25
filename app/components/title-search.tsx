@@ -201,7 +201,13 @@ export function TitleSearch({
           {outcome.status !== "idle" && (
             <p className="text-sm text-muted-foreground">
               Can&apos;t find it?{" "}
-              <Button variant="link" className="h-auto p-0" onClick={() => addByHand(medium)}>
+              {/* Not while a result is being added, or the same title could be saved twice. */}
+              <Button
+                variant="link"
+                className="h-auto p-0"
+                disabled={adding}
+                onClick={() => addByHand(medium)}
+              >
                 Add by hand
               </Button>
             </p>
