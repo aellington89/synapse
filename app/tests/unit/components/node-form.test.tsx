@@ -3,7 +3,7 @@
 // the input (AC2, AC4). The real action is tests/unit/lib/actions/nodes.test.ts's, and the real
 // round trip is e2e/add.spec.ts's.
 
-import { act, render, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent, { type UserEvent } from "@testing-library/user-event";
 import { UnrecognizedActionError } from "next/dist/client/components/unrecognized-action-error";
 import { describe, expect, it, vi } from "vitest";
@@ -77,6 +77,30 @@ describe("NodeForm", () => {
       "Label",
       "Universe",
     ]);
+  });
+
+  it("starts on the type and title it's given, with focus on Title, and posts them (#7, AC6)", async () => {
+    const user = userEvent.setup();
+    const action = answering();
+    render(<NodeForm action={action} initialType="tv" initialTitle="Dark" />);
+
+    expect(screen.getByLabelText("Type")).toHaveTextContent("TV series");
+    expect(screen.getByLabelText("Title")).toHaveValue("Dark");
+    expect(screen.getByLabelText("Title")).toHaveFocus();
+
+    await user.click(screen.getByRole("button", { name: "Add" }));
+    await waitFor(() => expect(action).toHaveBeenCalledOnce());
+    expect(posted(action)).toEqual({ type: "tv", title: "Dark", year: "" });
+  });
+
+  it("ignores Enter still held from opening it, which would save at once (#7, AC6)", () => {
+    render(<NodeForm action={answering()} initialTitle="Dark" />);
+    // fireEvent gives false when the key's default, submitting the form, was prevented.
+    const enter = (repeat: boolean) =>
+      fireEvent.keyDown(screen.getByLabelText("Title"), { key: "Enter", repeat });
+
+    expect(enter(true)).toBe(false);
+    expect(enter(false)).toBe(true);
   });
 
   it("asks a person for a Name and no Year, and clears Year on the way (AC1)", async () => {

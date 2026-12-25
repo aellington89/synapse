@@ -1,17 +1,17 @@
 import type { Metadata } from "next";
 
-import { NodeForm } from "@/components/node-form";
+import { TitleSearch } from "@/components/title-search";
+import { addFromSearchAction } from "@/lib/actions/metadata";
 import { createNodeAction } from "@/lib/actions/nodes";
 
 export const metadata: Metadata = { title: "Add · Synapse" };
 
-// Adding by hand. 1.4 (#7) puts search above this form, behind "Can't find it? Add by hand".
 export default function AddPage() {
   return (
     <main className="flex-1 px-6 py-8">
       <h1 className="text-2xl font-semibold">Add</h1>
       <div className="mt-6 max-w-md">
-        <NodeForm action={createNodeAction} />
+        <TitleSearch action={addFromSearchAction} byHandAction={createNodeAction} />
       </div>
     </main>
   );

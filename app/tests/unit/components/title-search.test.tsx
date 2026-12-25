@@ -1,7 +1,8 @@
 // The Add page's search, against a fake `fetch`: when it searches (AC1), what a result says (AC1,
 // AC3, AC5), that only the latest query's results are ever shown (AC2), and what it says while it
 // searches, finds nothing, or fails (AC6). Then, against a fake action, adding a result, and what
-// it says when the add is refused (AC4). The route is tests/integration/metadata-search.test.ts's,
+// it says when the add is refused (AC4), and the by-hand form under Something else (AC6), whose own
+// cases are node-form.test.tsx's. The route is tests/integration/metadata-search.test.ts's,
 // and the action tests/unit/lib/actions/metadata.test.ts's.
 //
 // The timers are fake, so the debounce is exact. user-event waits on real ones, so these cases
@@ -64,8 +65,18 @@ function result(fields: Partial<SearchResult> = {}): SearchResult {
 /** A failed action's answer: a successful one redirects instead. */
 const REFUSED: ActionState = { success: false, errors: {}, message: "Couldn't add. Try again." };
 
-function renderSearch(action: FormAction = async () => REFUSED) {
-  return render(<TitleSearch action={action} />);
+/** An action that answers once released. */
+function held() {
+  const { promise, resolve } = Promise.withResolvers<ActionState>();
+  const action = vi.fn<FormAction>(() => promise);
+  return { action, release: () => act(async () => resolve(REFUSED)) };
+}
+
+function renderSearch(
+  action: FormAction = async () => REFUSED,
+  byHandAction: FormAction = async () => REFUSED,
+) {
+  return render(<TitleSearch action={action} byHandAction={byHandAction} />);
 }
 
 const field = () => screen.getByRole("searchbox", { name: "Search TMDB" });
@@ -74,6 +85,9 @@ const wait = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms));
 const rows = () => screen.queryAllByRole("listitem").map((row) => row.textContent);
 const status = () => screen.getByRole("status");
 const button = (name: string) => screen.queryByRole("button", { name });
+/** What you're adding: Film, TV series, and Something else. */
+const media = () =>
+  within(screen.getByRole("group", { name: "What are you adding?" })).getAllByRole("button");
 const skeletons = () => document.querySelectorAll('[data-slot="skeleton-row"]');
 
 const FILM_DUNE = "/api/metadata/search?source=tmdb_movie&q=dune";
@@ -309,6 +323,70 @@ describe("what it says about a search (AC6)", () => {
   });
 });
 
+describe("adding by hand (AC6)", () => {
+  const title = () => screen.getByLabelText("Title");
+
+  it.each([
+    ["Film", "film"],
+    ["TV series", "tv"],
+  ])("Add by hand carries %s and the query into the form, and focuses Title", async (...row) => {
+    const [medium, nodeType] = row;
+    const action = vi.fn<FormAction>(async () => REFUSED);
+    const byHandAction = vi.fn<FormAction>(async () => REFUSED);
+    renderSearch(action, byHandAction);
+    await choose(medium);
+    await search(" dune ");
+    fireEvent.click(button("Add by hand")!);
+
+    expect(screen.getByLabelText("Type")).toHaveTextContent(medium);
+    expect(title()).toHaveValue("dune");
+    expect(title()).toHaveFocus();
+
+    await act(async () => void fireEvent.click(button("Add")!));
+    expect(Object.fromEntries(byHandAction.mock.calls[0][1])).toEqual({
+      type: nodeType,
+      title: "dune",
+      year: "",
+    });
+    expect(action).not.toHaveBeenCalled();
+  });
+
+  it("opens a blank form for Something else, and leaves focus on it", async () => {
+    renderSearch();
+    await choose("TV series");
+    await search("dune");
+    // Filled in by Add by hand first, which mustn't carry over.
+    fireEvent.click(button("Add by hand")!);
+    await choose("Film");
+
+    button("Something else")!.focus();
+    await choose("Something else");
+    expect(screen.getByLabelText("Type")).toHaveTextContent("Film");
+    expect(title()).toHaveValue("");
+    expect(button("Something else")).toHaveFocus();
+  });
+
+  it("keeps you on the form until its save is answered, so it can't be added from TMDB too", async () => {
+    const { action, release } = held();
+    renderSearch(undefined, action);
+    await search("dune");
+    fireEvent.click(button("Add by hand")!);
+
+    try {
+      await act(async () => void fireEvent.click(button("Add")!));
+      for (const medium of media()) expect(medium).toBeDisabled();
+      await choose("Film");
+      expect(title()).toHaveValue("dune");
+      expect(sent).toHaveLength(1);
+    } finally {
+      await release();
+    }
+    for (const medium of media()) expect(medium).toBeEnabled();
+    expect(screen.getByRole("alert")).toHaveTextContent(REFUSED.message);
+    expect(title()).toHaveValue("dune");
+  });
+});
+
 describe("what Synapse already holds", () => {
   const link = (name: string) => screen.getByRole("link", { name });
 
@@ -369,13 +447,6 @@ describe("adding a result (AC4)", () => {
   const labels = () => adds().map((add) => add.textContent);
   const click = (add: HTMLElement) => act(async () => void fireEvent.click(add));
 
-  /** An action that answers once released. */
-  function held() {
-    const { promise, resolve } = Promise.withResolvers<ActionState>();
-    const action = vi.fn<FormAction>(() => promise);
-    return { action, release: () => act(async () => resolve(REFUSED)) };
-  }
-
   it.each([
     ["Add", "Film", { source: "tmdb_movie", externalId: "11" }, []],
     ["Add as new", "TV series", { source: "tmdb_tv", externalId: "12" }, BY_HAND],
@@ -407,6 +478,8 @@ describe("adding a result (AC4)", () => {
       await click(second);
       expect(labels()).toEqual(["Add", "Adding…", "Add as new"]);
       for (const add of adds()) expect(add).toBeDisabled();
+      // Saving it by hand as well would add it twice.
+      expect(button("Add by hand")).toBeDisabled();
       await click(second);
     } finally {
       // React holds every later transition, the next cases' included, until this one finishes.
@@ -415,6 +488,7 @@ describe("adding a result (AC4)", () => {
 
     expect(labels()).toEqual(["Add", "Add", "Add as new"]);
     for (const add of adds()) expect(add).toBeEnabled();
+    expect(button("Add by hand")).toBeEnabled();
     expect(action).toHaveBeenCalledOnce();
   });
 
@@ -430,16 +504,10 @@ describe("adding a result (AC4)", () => {
       await sent[1].answer([result({ externalId: "2" }), result({ externalId: "1" })]);
       expect(labels()).toEqual(["Add", "Adding…"]);
       for (const add of adds()) expect(add).toBeDisabled();
-
-      // A series can have the picked film's id.
-      await choose("TV series");
-      await sent[2].answer([result({ source: "tmdb_tv", externalId: "1" })]);
-      expect(labels()).toEqual(["Add"]);
-      expect(button("Add")).toBeDisabled();
     } finally {
       await release();
     }
-    expect(button("Add")).toBeEnabled();
+    for (const add of adds()) expect(add).toBeEnabled();
   });
 
   it("describes each button by its result's title and year", async () => {
@@ -550,6 +618,24 @@ describe("adding a result (AC4)", () => {
     expect(alert).toHaveTextContent(/^Couldn't add\. Try again\.$/);
     expect(button("Add")!.closest("form")).toContainElement(alert);
     expect(field()).toHaveFocus();
+  });
+
+  it("keeps you on the search until the add is answered, so it can't be saved by hand too", async () => {
+    const { action, release } = held();
+    renderSearch(action);
+    await search("dune");
+    await sent[0].answer([result()]);
+
+    try {
+      await click(button("Add")!);
+      for (const medium of media()) expect(medium).toBeDisabled();
+      await choose("Something else");
+      expect(field()).toBeVisible();
+    } finally {
+      await release();
+    }
+    for (const medium of media()) expect(medium).toBeEnabled();
+    expect(screen.getByRole("alert")).toHaveTextContent(REFUSED.message);
   });
 
   it.each([
