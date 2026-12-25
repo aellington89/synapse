@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useId, useRef, useState } from "react";
+import { useActionState, useEffect, useId, useMemo, useRef, useState } from "react";
 
 import { type Medium, MediumPicker, type SearchedMedium } from "@/components/medium-picker";
 import { SearchResultRow } from "@/components/search-result";
@@ -8,6 +8,8 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
+import { answeringFailures } from "@/lib/actions/answering-failures";
+import type { ActionState, FormAction } from "@/lib/actions/state";
 import type { SearchResult } from "@/lib/metadata/types";
 import { cn } from "@/lib/utils";
 import type { SearchInput } from "@/lib/validations/metadata";
@@ -38,14 +40,27 @@ type Outcome =
   | { status: "found"; results: SearchResult[] }
   | { status: "failed"; error: keyof typeof FAILURES };
 
+const INITIAL_STATE: ActionState = { success: false, errors: {}, message: "" };
+
 /**
  * Finds a film or a TV series on TMDB as you type. Only the latest query's results are ever
  * shown: each keystroke, change of medium, and unmount cancels the search before it.
  *
+ * It takes the action that adds a result as a prop, so a test can pass a fake:
+ * `addFromSearchAction` redirects to the title's page. One add runs at a time, whichever row it's
+ * from, so its state is here rather than in the rows, which a new search replaces.
+ *
  * #7's part 12 puts it on the Add page, with the by-hand form under Something else, where Add by
- * hand leads.
+ * hand leads, and shows why an add was refused.
  */
-export function TitleSearch() {
+export function TitleSearch({ action }: { action: FormAction }) {
+  const guarded = useMemo(
+    () => answeringFailures(action, { label: "TitleSearch", verb: "add" }),
+    [action],
+  );
+  const [, formAction, adding] = useActionState(guarded, INITIAL_STATE);
+  // The result last picked, by `resultKey`.
+  const [picked, setPicked] = useState<string>();
   const [medium, setMedium] = useState<Medium>("film");
   const [query, setQuery] = useState("");
   const [outcome, setOutcome] = useState<Outcome>({ status: "idle" });
@@ -132,7 +147,14 @@ export function TitleSearch() {
           {results.length > 0 && (
             <ul aria-label="Results" className="divide-y">
               {results.map((result) => (
-                <SearchResultRow key={result.externalId} result={result} />
+                <SearchResultRow
+                  key={result.externalId}
+                  result={result}
+                  action={formAction}
+                  onPick={() => setPicked(resultKey(result))}
+                  disabled={adding}
+                  adding={adding && picked === resultKey(result)}
+                />
               ))}
             </ul>
           )}
@@ -148,6 +170,11 @@ export function TitleSearch() {
       )}
     </div>
   );
+}
+
+/** Names a result across searches. A film and a TV series can have the same id. */
+function resultKey({ source, externalId }: SearchResult): string {
+  return `${source}:${externalId}`;
 }
 
 /** What the live region says. It's blank while searching, so the same count is read out again. */

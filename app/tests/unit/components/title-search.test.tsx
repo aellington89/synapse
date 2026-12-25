@@ -1,6 +1,8 @@
 // The Add page's search, against a fake `fetch`: when it searches (AC1), what a result says (AC1,
 // AC3, AC5), that only the latest query's results are ever shown (AC2), and what it says while it
-// searches, finds nothing, or fails (AC6). The route is tests/integration/metadata-search.test.ts's.
+// searches, finds nothing, or fails (AC6). Then, against a fake action, adding a result (AC4). The
+// route is tests/integration/metadata-search.test.ts's, and the action
+// tests/unit/lib/actions/metadata.test.ts's.
 //
 // The timers are fake, so the debounce is exact. user-event waits on real ones, so these cases
 // type and click with fireEvent.
@@ -9,6 +11,7 @@ import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { TitleSearch } from "@/components/title-search";
+import type { ActionState, FormAction } from "@/lib/actions/state";
 import type { SearchResult } from "@/lib/metadata/types";
 
 /** A request the component sent, which the case answers when it chooses. */
@@ -58,6 +61,13 @@ function result(fields: Partial<SearchResult> = {}): SearchResult {
   };
 }
 
+/** A failed action's answer: a successful one redirects instead. */
+const REFUSED: ActionState = { success: false, errors: {}, message: "Couldn't add. Try again." };
+
+function renderSearch(action: FormAction = async () => REFUSED) {
+  return render(<TitleSearch action={action} />);
+}
+
 const field = () => screen.getByRole("searchbox", { name: "Search TMDB" });
 const type = (value: string) => fireEvent.change(field(), { target: { value } });
 const wait = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms));
@@ -83,7 +93,7 @@ async function search(query: string) {
 
 describe("when it searches (AC1)", () => {
   it("waits 300 ms after the last keystroke, then sends the trimmed query once", async () => {
-    render(<TitleSearch />);
+    renderSearch();
     type("dun");
     await wait(299);
     type(" dune ");
@@ -95,7 +105,7 @@ describe("when it searches (AC1)", () => {
   });
 
   it.each(["a", "  a  ", "🎬"])("sends nothing for %j, under 2 code points", async (query) => {
-    render(<TitleSearch />);
+    renderSearch();
     await search(query);
     await choose("TV series");
     expect(sent).toHaveLength(0);
@@ -103,12 +113,12 @@ describe("when it searches (AC1)", () => {
 });
 
 it("stops at the longest query the server takes", () => {
-  render(<TitleSearch />);
+  renderSearch();
   expect(field()).toHaveAttribute("maxlength", "200");
 });
 
 it("shows each result's title, year, and subtitle, and no image (AC1)", async () => {
-  render(<TitleSearch />);
+  renderSearch();
   await search("dune");
   await sent[0].answer([
     result(),
@@ -117,7 +127,7 @@ it("shows each result's title, year, and subtitle, and no image (AC1)", async ()
   ]);
 
   expect(screen.getByRole("list", { name: "Results" })).toBeVisible();
-  expect(rows()).toEqual(["Dune2021Denis Villeneuve", "Epic300 BCE", "Untitled"]);
+  expect(rows()).toEqual(["Dune2021Denis VilleneuveAdd", "Epic300 BCEAdd", "UntitledAdd"]);
   expect(screen.queryByRole("img")).toBeNull();
 });
 
@@ -125,7 +135,7 @@ describe("only the latest query's results (AC2)", () => {
   it.each(["dune p", "d"])(
     "cancels the last search and clears its results for %j",
     async (next) => {
-      render(<TitleSearch />);
+      renderSearch();
       await search("dune");
       await sent[0].answer([result()]);
       expect(rows()).toHaveLength(1);
@@ -137,7 +147,7 @@ describe("only the latest query's results (AC2)", () => {
   );
 
   it("discards a late response, even one the abort didn't stop", async () => {
-    render(<TitleSearch />);
+    renderSearch();
     await search("dune");
     await search("solaris");
     await sent[1].answer([result({ title: "Solaris" })]);
@@ -146,7 +156,7 @@ describe("only the latest query's results (AC2)", () => {
   });
 
   it("searches a new medium at once, and cancels the old one's search", async () => {
-    render(<TitleSearch />);
+    renderSearch();
     await search("dune");
     await choose("TV series");
     expect(field()).toHaveValue("dune");
@@ -155,7 +165,7 @@ describe("only the latest query's results (AC2)", () => {
   });
 
   it("never sends a search the medium changed under, before its 300 ms", async () => {
-    render(<TitleSearch />);
+    renderSearch();
     type("dune");
     await choose("TV series");
     await wait(300);
@@ -163,7 +173,7 @@ describe("only the latest query's results (AC2)", () => {
   });
 
   it("does nothing when the chosen medium is pressed again", async () => {
-    render(<TitleSearch />);
+    renderSearch();
     await search("dune");
     await choose("Film");
     expect(screen.getByRole("button", { name: "Film" })).toHaveAttribute("aria-pressed", "true");
@@ -172,7 +182,7 @@ describe("only the latest query's results (AC2)", () => {
   });
 
   it("hides the field for Something else, and searches the kept query on the way back", async () => {
-    render(<TitleSearch />);
+    renderSearch();
     await search("dune");
     await choose("Something else");
     expect(sent[0].signal.aborted).toBe(true);
@@ -184,12 +194,12 @@ describe("only the latest query's results (AC2)", () => {
   });
 
   it("cancels its search when it unmounts, sent or still waiting", async () => {
-    const first = render(<TitleSearch />);
+    const first = renderSearch();
     await search("dune");
     first.unmount();
     expect(sent[0].signal.aborted).toBe(true);
 
-    const second = render(<TitleSearch />);
+    const second = renderSearch();
     type("dune");
     second.unmount();
     await wait(300);
@@ -199,7 +209,7 @@ describe("only the latest query's results (AC2)", () => {
 
 describe("what it says about a search (AC6)", () => {
   it("shows three skeleton rows from the first keystroke until the answer", async () => {
-    render(<TitleSearch />);
+    renderSearch();
     type("d");
     expect(skeletons()).toHaveLength(0);
     type("du");
@@ -212,7 +222,7 @@ describe("what it says about a search (AC6)", () => {
   });
 
   it("names the query that found nothing", async () => {
-    render(<TitleSearch />);
+    renderSearch();
     await search(" dune ");
     await sent[0].answer([]);
     expect(status()).toHaveTextContent(/^No results for "dune"$/);
@@ -233,7 +243,7 @@ describe("what it says about a search (AC6)", () => {
     ["no results list", (r: Sent) => r.respond(Response.json({})), "Search failed", true],
     ["no answer", (r: Sent) => r.fail(new TypeError("fetch failed")), "Search failed", true],
   ])("explains a failure: %s", async (_, fail, message, retries) => {
-    render(<TitleSearch />);
+    renderSearch();
     await search("dune");
     await fail(sent[0]);
     expect(status().textContent).toBe(message);
@@ -247,7 +257,7 @@ describe("what it says about a search (AC6)", () => {
   });
 
   it("retries the same search at once, and moves focus to the field", async () => {
-    render(<TitleSearch />);
+    renderSearch();
     await search("dune");
     await refusal("unavailable", 502)(sent[0]);
 
@@ -264,7 +274,7 @@ describe("what it says about a search (AC6)", () => {
   });
 
   it("never shows a canceled search's failure (AC2)", async () => {
-    render(<TitleSearch />);
+    renderSearch();
     await search("dune");
     type("dune p");
     await refusal("unavailable", 502)(sent[0]);
@@ -273,7 +283,7 @@ describe("what it says about a search (AC6)", () => {
   });
 
   it("announces how many results there are, in one live region", async () => {
-    render(<TitleSearch />);
+    renderSearch();
     const region = status();
     await search("dune");
     expect(region).toBeEmptyDOMElement();
@@ -288,7 +298,7 @@ describe("what it says about a search (AC6)", () => {
   });
 
   it("offers Add by hand once there's a query, which switches to Something else", async () => {
-    render(<TitleSearch />);
+    renderSearch();
     expect(button("Add by hand")).toBeNull();
     await search("dune");
     fireEvent.click(button("Add by hand")!);
@@ -303,7 +313,7 @@ describe("what Synapse already holds", () => {
   const link = (name: string) => screen.getByRole("link", { name });
 
   it("marks a result in Synapse, and links it to its page (AC3)", async () => {
-    render(<TitleSearch />);
+    renderSearch();
     await search("dune");
     await sent[0].answer([
       result({ existingNodeId: "node-1" }),
@@ -316,11 +326,13 @@ describe("what Synapse already holds", () => {
       expect.not.stringContaining("In Synapse"),
     ]);
     expect(screen.queryByText("You added this by hand")).toBeNull();
+    // Only the new one can be added.
+    expect(button("Add")).toHaveAccessibleDescription("Dune: Part Two 2021");
     expect(button("Add as new")).toBeNull();
   });
 
   it("lists each title added by hand that a result matches, and Add as new (AC5)", async () => {
-    render(<TitleSearch />);
+    renderSearch();
     await search("dune");
     await sent[0].answer([
       result({
@@ -344,6 +356,120 @@ describe("what Synapse already holds", () => {
       "/nodes/c",
     ]);
     expect(button("Add as new")).toBeVisible();
+    expect(button("Add")).toBeNull();
     expect(screen.queryByText("In Synapse")).toBeNull();
+  });
+});
+
+describe("adding a result (AC4)", () => {
+  const BY_HAND = [{ id: "a", title: "Dune", year: null }];
+  /** Every row's add button, whatever it says. */
+  const adds = () =>
+    within(screen.getByRole("list", { name: "Results" })).getAllByRole<HTMLButtonElement>("button");
+  const labels = () => adds().map((add) => add.textContent);
+  const click = (add: HTMLElement) => act(async () => void fireEvent.click(add));
+
+  /** An action that answers once released. */
+  function held() {
+    const { promise, resolve } = Promise.withResolvers<ActionState>();
+    const action = vi.fn<FormAction>(() => promise);
+    return { action, release: () => act(async () => resolve(REFUSED)) };
+  }
+
+  it.each([
+    ["Add", "Film", { source: "tmdb_movie", externalId: "11" }, []],
+    ["Add as new", "TV series", { source: "tmdb_tv", externalId: "12" }, BY_HAND],
+  ] as const)("%s posts the source and the id, and nothing else", async (...row) => {
+    const [name, medium, ids, byHandMatches] = row;
+    const action = vi.fn<FormAction>(async () => REFUSED);
+    renderSearch(action);
+    await choose(medium);
+    await search("dune");
+    await sent[0].answer([result({ ...ids, byHandMatches: [...byHandMatches] })]);
+
+    await click(button(name)!);
+    expect(action).toHaveBeenCalledOnce();
+    expect([...action.mock.calls[0][1].entries()]).toEqual(Object.entries(ids));
+  });
+
+  it("disables every row's button while one is added, and adds once", async () => {
+    const { action, release } = held();
+    renderSearch(action);
+    await search("dune");
+    await sent[0].answer([
+      result({ externalId: "1" }),
+      result({ externalId: "2" }),
+      result({ externalId: "3", byHandMatches: BY_HAND }),
+    ]);
+
+    const [, second] = adds();
+    try {
+      await click(second);
+      expect(labels()).toEqual(["Add", "Adding…", "Add as new"]);
+      for (const add of adds()) expect(add).toBeDisabled();
+      await click(second);
+    } finally {
+      // React holds every later transition, the next cases' included, until this one finishes.
+      await release();
+    }
+
+    expect(labels()).toEqual(["Add", "Add", "Add as new"]);
+    for (const add of adds()) expect(add).toBeEnabled();
+    expect(action).toHaveBeenCalledOnce();
+  });
+
+  it("keeps a new search's buttons disabled until the add is answered", async () => {
+    const { action, release } = held();
+    renderSearch(action);
+    await search("dune");
+    await sent[0].answer([result({ externalId: "1" })]);
+
+    try {
+      await click(button("Add")!);
+      await search("dune 2");
+      await sent[1].answer([result({ externalId: "2" }), result({ externalId: "1" })]);
+      expect(labels()).toEqual(["Add", "Adding…"]);
+      for (const add of adds()) expect(add).toBeDisabled();
+
+      // A series can have the picked film's id.
+      await choose("TV series");
+      await sent[2].answer([result({ source: "tmdb_tv", externalId: "1" })]);
+      expect(labels()).toEqual(["Add"]);
+      expect(button("Add")).toBeDisabled();
+    } finally {
+      await release();
+    }
+    expect(button("Add")).toBeEnabled();
+  });
+
+  it("describes each button by its result's title and year", async () => {
+    renderSearch();
+    await search("dune");
+    await sent[0].answer([
+      result({ externalId: "1" }),
+      result({ externalId: "2", year: 1984 }),
+      result({ externalId: "3", title: "Dune Drifter", year: null, byHandMatches: BY_HAND }),
+    ]);
+    const [first, second, third] = adds();
+    expect(first).toHaveAccessibleDescription("Dune 2021");
+    expect(second).toHaveAccessibleDescription("Dune 1984");
+    expect(third).toHaveAccessibleDescription("Dune Drifter");
+  });
+
+  it("keeps the results when the action can't answer", async () => {
+    const unreachable = new TypeError("Failed to fetch");
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    renderSearch(() => Promise.reject(unreachable));
+    await search("dune");
+    await sent[0].answer([result()]);
+
+    await click(button("Add")!);
+    expect(rows()).toHaveLength(1);
+    expect(button("Add")).toBeEnabled();
+    expect(log).toHaveBeenCalledExactlyOnceWith(
+      "TitleSearch: the action didn't answer",
+      unreachable,
+    );
+    log.mockRestore();
   });
 });
