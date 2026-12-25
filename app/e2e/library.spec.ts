@@ -61,6 +61,7 @@ test("Back from a node added from the Library shows the Library with it (AC6)", 
 
   await page.getByRole("banner").getByRole("link", { name: "Add" }).click();
   await expect(page).toHaveURL("/add");
+  await page.getByRole("button", { name: "Something else" }).click();
   await page.getByLabel("Title", { exact: true }).fill(title);
   await page.getByLabel("Year", { exact: true }).fill("1972");
   await page.getByRole("button", { name: "Add", exact: true }).click();
@@ -113,6 +114,13 @@ test.describe("at 1024px", () => {
     await tabTo(page, header.getByRole("link", { name: "Add" }));
     await page.keyboard.press("Enter");
     await expect(page).toHaveURL("/add");
+
+    // The picker is one Tab stop, with arrow keys between its buttons.
+    await tabTo(page, page.getByRole("button", { name: "Film", exact: true }));
+    await page.keyboard.press("ArrowRight");
+    await page.keyboard.press("ArrowRight");
+    await expect(page.getByRole("button", { name: "Something else" })).toBeFocused();
+    await page.keyboard.press("Enter");
 
     const type = page.getByLabel("Type", { exact: true });
     await tabTo(page, type);

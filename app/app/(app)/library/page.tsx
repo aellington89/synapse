@@ -9,7 +9,7 @@ import { listNodes } from "@/lib/nodes/nodes";
 
 export const metadata: Metadata = { title: "Library · Synapse" };
 
-// A plain list of what's been added by hand, which 1.14 (#17) turns into the full table.
+// A plain list of what's been added, which 1.14 (#17) turns into the full table.
 export default async function LibraryPage() {
   // Rendering waits for a request, so `next build`, which has no database, doesn't prerender it.
   await connection();
