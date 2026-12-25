@@ -31,14 +31,20 @@ const TITLES: Title[] = [
 /** `<word> <RUN>`, where a run id is 8 hex characters (`newRun`). */
 const QUERY = /^(.+) ([0-9a-f]{8})$/;
 
+/**
+ * Every title's poster, a path the app accepts, so a page that showed a result's cover would have an
+ * image for the specs to find. The stub has no such file.
+ */
+const POSTER = "/stub.jpg";
+
 /** Every title a search has returned, by kind and id, for the details requests that follow. */
 const found = new Map<string, Title>();
 
 /** What TMDB's search gives for a title, and the start of its details. */
 function record(id: number, { kind, name, date }: Title) {
   return kind === "movie"
-    ? { id, title: name, release_date: date, poster_path: null }
-    : { id, name, first_air_date: date, poster_path: null };
+    ? { id, title: name, release_date: date, poster_path: POSTER }
+    : { id, name, first_air_date: date, poster_path: POSTER };
 }
 
 function search(kind: Kind, query: string) {
