@@ -1,8 +1,8 @@
 // The Add page's search, against a fake `fetch`: when it searches (AC1), what a result says (AC1,
 // AC3, AC5), that only the latest query's results are ever shown (AC2), and what it says while it
-// searches, finds nothing, or fails (AC6). Then, against a fake action, adding a result, and what it
-// says when the add is refused (AC4). The route is tests/integration/metadata-search.test.ts's, and the action
-// tests/unit/lib/actions/metadata.test.ts's.
+// searches, finds nothing, or fails (AC6). Then, against a fake action, adding a result, and what
+// it says when the add is refused (AC4). The route is tests/integration/metadata-search.test.ts's,
+// and the action tests/unit/lib/actions/metadata.test.ts's.
 //
 // The timers are fake, so the debounce is exact. user-event waits on real ones, so these cases
 // type and click with fireEvent.
@@ -474,7 +474,7 @@ describe("adding a result (AC4)", () => {
     log.mockRestore();
   });
 
-  it("says why an add was refused, under the results and on the picked button alone", async () => {
+  it("says why an add was refused, in the picked row and on its button alone", async () => {
     renderSearch();
     await search("dune");
     await sent[0].answer([
@@ -486,8 +486,7 @@ describe("adding a result (AC4)", () => {
     await click(button("Add as new")!);
     const alert = screen.getByRole("alert");
     expect(alert).toHaveTextContent(/^Couldn't add\. Try again\.$/);
-    const list = screen.getByRole("list", { name: "Results" });
-    expect(list.compareDocumentPosition(alert)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+    expect(button("Add as new")!.closest("form")).toContainElement(alert);
     expect(button("Add as new")).toHaveAccessibleDescription("Dune 1984 Couldn't add. Try again.");
     expect(button("Add")).toHaveAccessibleDescription("Dune 2021");
   });
@@ -525,7 +524,31 @@ describe("adding a result (AC4)", () => {
     } finally {
       await release();
     }
-    expect(screen.getByRole("alert")).toHaveTextContent(/^Dune: Couldn't add\. Try again\.$/);
+    // Below the results, since its row is gone.
+    const alert = screen.getByRole("alert");
+    expect(alert).toHaveTextContent(/^Dune: Couldn't add\. Try again\.$/);
+    const list = screen.getByRole("list", { name: "Results" });
+    expect(list.compareDocumentPosition(alert)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+    expect(field()).toHaveFocus();
+  });
+
+  it("shows a late refusal in the picked row when a new search lists it too", async () => {
+    const { action, release } = held();
+    renderSearch(action);
+    await search("dune");
+    await sent[0].answer([result()]);
+
+    try {
+      await click(button("Add")!);
+      field().focus();
+      await search("dune 2021");
+      await sent[1].answer([result()]);
+    } finally {
+      await release();
+    }
+    const alert = screen.getByRole("alert");
+    expect(alert).toHaveTextContent(/^Couldn't add\. Try again\.$/);
+    expect(button("Add")!.closest("form")).toContainElement(alert);
     expect(field()).toHaveFocus();
   });
 

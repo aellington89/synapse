@@ -59,8 +59,7 @@ export function TitleSearch({ action }: { action: FormAction }) {
     [action],
   );
   const [state, formAction, adding] = useActionState(guarded, INITIAL_STATE);
-  // The result last picked, and whether the query or medium has changed since.
-  const [picked, setPicked] = useState<{ key: string; title: string; movedOn: boolean }>();
+  const [picked, setPicked] = useState<SearchResult>();
   // The answer whose message a change of query or medium has made stale.
   const [stale, setStale] = useState(INITIAL_STATE);
   // Hidden during the next add too: it would describe the newly picked button, and the same message
@@ -74,7 +73,6 @@ export function TitleSearch({ action }: { action: FormAction }) {
   const fieldRef = useRef<HTMLInputElement>(null);
   const pickedRef = useRef<HTMLButtonElement>(null);
   const fieldId = useId();
-  const refusalId = useId();
 
   useEffect(() => () => latest.current?.abort(), []);
 
@@ -89,7 +87,6 @@ export function TitleSearch({ action }: { action: FormAction }) {
   function search(nextMedium: Medium, nextQuery: string, delay: number) {
     latest.current?.abort();
     setStale(state);
-    setPicked((prev) => prev && { ...prev, movedOn: true });
     const q = nextQuery.trim();
     // Counted in code points, as the server counts them.
     if (nextMedium === "other" || [...q].length < MIN_QUERY_LENGTH) {
@@ -121,6 +118,8 @@ export function TitleSearch({ action }: { action: FormAction }) {
   }
 
   const results = outcome.status === "found" ? outcome.results : [];
+  const isPicked = (result: SearchResult) =>
+    picked !== undefined && resultKey(picked) === resultKey(result);
 
   return (
     <div className="flex flex-col gap-5">
@@ -163,28 +162,24 @@ export function TitleSearch({ action }: { action: FormAction }) {
           {outcome.status === "searching" && <SkeletonRows />}
           {results.length > 0 && (
             <ul aria-label="Results" className="divide-y">
-              {results.map((result) => {
-                const key = resultKey(result);
-                const isPicked = picked?.key === key;
-                return (
-                  <SearchResultRow
-                    key={result.externalId}
-                    result={result}
-                    action={formAction}
-                    onPick={() => setPicked({ key, title: result.title, movedOn: false })}
-                    disabled={adding}
-                    adding={adding && isPicked}
-                    buttonRef={isPicked ? pickedRef : undefined}
-                    refusalId={isPicked && refusal ? refusalId : undefined}
-                  />
-                );
-              })}
+              {results.map((result) => (
+                <SearchResultRow
+                  key={result.externalId}
+                  result={result}
+                  action={formAction}
+                  onPick={() => setPicked(result)}
+                  disabled={adding}
+                  adding={adding && isPicked(result)}
+                  buttonRef={isPicked(result) ? pickedRef : undefined}
+                  refusal={isPicked(result) ? refusal : ""}
+                />
+              ))}
             </ul>
           )}
-          {/* One that arrives once you've moved on names its title, which may not be listed now. */}
-          {refusal && (
-            <p id={refusalId} role="alert" className="text-sm wrap-anywhere text-destructive">
-              {picked?.movedOn ? `${picked.title}: ${refusal}` : refusal}
+          {/* The picked row shows it, unless a new search has replaced that row. */}
+          {refusal && picked && !results.some(isPicked) && (
+            <p role="alert" className="text-sm wrap-anywhere text-destructive">
+              {picked.title}: {refusal}
             </p>
           )}
           {outcome.status !== "idle" && (
