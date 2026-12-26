@@ -26,8 +26,8 @@ sections when a release is cut.
   creator. One that's already in Synapse is marked and opens its page, and one that matches a
   title you added by hand says so, so you don't add it twice by mistake. Adding by hand is still
   there for everything else, and for when TMDB doesn't answer. Search needs a free TMDB token,
-  `TMDB_READ_TOKEN` in `.env` (see the README). Without one, Synapse works as before. The new About
-  page, linked from the header, credits TMDB.
+  `TMDB_READ_TOKEN` in `.env` (see the README). Without one, search says it isn't set up, and you
+  can still add by hand. The new About page, linked from the header, credits TMDB.
 
 ### Internal
 

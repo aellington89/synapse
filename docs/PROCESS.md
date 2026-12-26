@@ -15,11 +15,15 @@ None. Synapse is a new repository and starts on the shared process as it is.
       code (lockfiles and generated files aside), and a part estimated past about 400 is split
       before `stage: ready`. #4 was planned in two parts and shipped in four, each split found
       mid-implementation.
-- [ ] Tests are estimated from their cases, not their files, and a table counts each input the
-      test plan lists as a case: Prettier gives each `it.each` row, and each entry of a long
-      list, lines of its own, so a table-driven integration case comes to about 9 lines with its
-      setup. #5 was planned in four parts and shipped in six, its test files about twice their
-      estimates. #6's part 1 planned about 45 cases and wrote about 170, one per listed input.
+- [ ] Tests are estimated from their cases, not their files, at the rates #7's files came to,
+      setup included: about 15 to 20 lines for a unit case, 20 for an integration case, 20 to 27
+      for a component case, and 25 for an end-to-end case. A table counts each input the test plan
+      lists, at about 9 lines a row. #6's part 1 planned about 45 cases and wrote about 170, one
+      per listed input, and #7's first plan used 9 lines for every case.
+- [ ] A part that maps a provider's responses is estimated from #94 (TMDB's details) and #95 (its
+      search), about 790 and 620 lines without their fixtures, each about twice its plan. The
+      extra was cases no criterion names: every field missing, malformed, or impossible to store,
+      and every way a request can be canceled or run out of time.
 - [ ] A part that adds a form estimates its accessibility and failure paths with their tests:
       `aria-invalid` and `aria-describedby` on each field, focus when an answer arrives, a
       rejected action, and a stale message after a field changes (`CLAUDE.md`, the form
@@ -46,6 +50,13 @@ None yet.
 - A back-and-forward case proves a page is fresh after a write: a test that returns through a
   link or `page.goto` fetches the page again, so it misses a missing `revalidatePath`
   (`app/e2e/library.spec.ts`, "Back from a node added from the Library").
+- A case that says something is absent, limited, or listed once fails when the code behind it is
+  taken out: try it. Its data has the thing the app must leave out, as the end-to-end stub gives
+  every title a poster (`app/e2e/support/provider-stub.ts`), and a deadline is tested by waiting it
+  out on fake timers, not by asserting its constant (`app/tests/unit/lib/metadata/tmdb.test.ts`).
+- A log line never carries a message from `fetch`, `Headers`, or `JSON.parse` unread. They can
+  quote a URL with its password and query, a token, or a response's body, so the code that calls
+  them throws an error with a message of its own (`app/lib/metadata/http.ts`).
 
 ## Testing
 
