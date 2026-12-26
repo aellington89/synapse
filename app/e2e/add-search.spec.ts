@@ -23,13 +23,13 @@ async function search(page: Page, word: string, medium = "Film") {
   await page.getByRole("searchbox", { name: "Search TMDB" }).fill(`${word} ${RUN}`);
 }
 
-/** The browser's search request for a word, once it's canceled. Call it before the cancel. */
-function canceled(page: Page, word: string, source = "tmdb_movie") {
+/** The browser's film search for a word, once it's canceled. Call it before the cancel. */
+function canceled(page: Page, word: string) {
   const predicate = (request: Request) => {
     const url = new URL(request.url());
     return (
       url.pathname === "/api/metadata/search" &&
-      url.searchParams.get("source") === source &&
+      url.searchParams.get("source") === "tmdb_movie" &&
       url.searchParams.get("q") === `${word} ${RUN}`
     );
   };
@@ -156,6 +156,8 @@ test("a canceled search is dropped, and asks TMDB for no details (AC10)", async 
   await expect
     .poll(async () => (await stubRequests(RUN))[before].closed, { timeout: 2_000 })
     .toBe(true);
+  // Too late for the app to hear it, so it still asks for no details.
+  await setSearch("movie", `playtime ${RUN}`, "answer");
   const [ikiru] = (await (await answered).json()).results;
   await expect(rows(page)).toHaveText([`Ikiru ${RUN}1952Akira KurosawaAdd`]);
   // The new search's details are here, so the list would show the canceled one's too.
