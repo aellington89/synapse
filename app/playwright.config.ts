@@ -3,6 +3,7 @@ import { join } from "node:path";
 
 import { defineConfig, devices } from "@playwright/test";
 
+import { stubUrl } from "./e2e/support/stub";
 import { assertTestDatabase } from "./tests/support/assert-test-database";
 
 // The test-database guard (AC7), here rather than in a global setup: Playwright starts
@@ -27,7 +28,7 @@ const BASE_URL = `http://127.0.0.1:${PORT}`;
 // it refuses any other, as TMDB does. These outrank app/.env.local, so a server the suite starts
 // never sends TMDB a request, or your token to anyone, and runs the same in CI, which has none. A
 // server it reuses keeps its own settings: one with your token searches TMDB, and those cases fail.
-const STUB_URL = `http://127.0.0.1:${PORT + 1}`;
+const STUB_URL = stubUrl();
 const STUB_TOKEN = "provider-stub-token";
 
 export default defineConfig({
@@ -58,7 +59,7 @@ export default defineConfig({
       name: "stub",
       command: "npx tsx e2e/support/provider-stub.ts",
       url: STUB_URL,
-      env: { STUB_PORT: String(PORT + 1), STUB_TOKEN },
+      env: { STUB_PORT: new URL(STUB_URL).port, STUB_TOKEN },
       reuseExistingServer: false,
     },
     {
