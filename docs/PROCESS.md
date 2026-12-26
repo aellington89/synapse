@@ -66,9 +66,9 @@ because Playwright starts its web server before any global setup. It also starts
 it, so CI never calls TMDB or needs a token. A server you left running on `E2E_PORT` is reused with
 its own settings. The audit needs the npm registry, so it isn't in the Verify fact:
 `npm --prefix app run check:audit` runs it. `check-docs.mjs` checks mentions of
-`~/.claude/dev_process/`, `app/node_modules/`, and files git ignores, such as `app/.env.local`, only where they exist, so CI
-(which has no dev_process clone, runs it before `npm ci`, and has no local env files) skips them and
-a local run covers them.
+`~/.claude/dev_process/`, `app/node_modules/`, and files git ignores, such as
+`app/.env.local`, only where they exist, so CI (which has no dev_process clone, runs it before
+`npm ci`, and has no local env files) skips them and a local run covers them.
 
 | Level              | Tool                                                                                                                   | Where it runs                    |
 | ------------------ | ---------------------------------------------------------------------------------------------------------------------- | -------------------------------- |
