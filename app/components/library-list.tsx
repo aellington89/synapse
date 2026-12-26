@@ -58,7 +58,8 @@ function NodeRows({ nodes }: { nodes: NodeSummary[] }) {
             <NodeTypeIcon type={node.type} className="size-4 self-center" />
             {NODE_TYPE_LABELS[node.type]}
           </span>
-          {/* wrap-anywhere: a 500-character title with no spaces wraps rather than widening the page. */}
+          {/* wrap-anywhere: a 500-character title with no spaces wraps rather than widening the
+              page. */}
           <Link
             href={`/nodes/${node.id}`}
             className="min-w-0 flex-1 font-medium wrap-anywhere underline-offset-4 hover:underline"

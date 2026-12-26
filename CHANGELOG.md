@@ -21,6 +21,13 @@ sections when a release is cut.
   A to Z and, below them, the people, groups, studios, labels, and universes you've added, and
   the header links to Library and Add. Two films or two people can share a name, but a universe
   can't be added twice: Synapse links to the one it already has.
+- **1.4 Add Films and TV by Search** (2026-12-26) — Search TMDB as you type on the Add page, and
+  add a film or TV series with its year already filled in. Each result shows its director or
+  creator. One that's already in Synapse is marked and opens its page, and one that matches a
+  title you added by hand says so, so you don't add it twice by mistake. Adding by hand is still
+  there for everything else, and for when TMDB doesn't answer. Search needs a free TMDB token,
+  `TMDB_READ_TOKEN` in `.env` (see the README). Without one, search says it isn't set up, and you
+  can still add by hand. The new About page, linked from the header, credits TMDB.
 
 ### Internal
 

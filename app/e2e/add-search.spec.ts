@@ -1,11 +1,13 @@
-import { expect, type Page, test } from "@playwright/test";
+import { expect, type Page, type Request, test } from "@playwright/test";
 
-import { countTitle, deleteRun, newRun } from "./support/nodes";
+import { countTitle, deleteRun, insertNode, newRun } from "./support/nodes";
+import { setSearch, stubRequests } from "./support/stub";
 
 // Adding by search, from the page to the database, against the stand-in for TMDB
 // (support/provider-stub.ts). It answers `<word> <RUN>` with its titles that hold the word, each
 // ending in this file's RUN. A case that adds a title has one to itself, or it would be in
-// Synapse already when the next case searched for it.
+// Synapse already when the next case searched for it. So does one that counts details requests,
+// since the app caches a title's details.
 
 const RUN = newRun();
 const NODE_PAGE = /\/nodes\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
@@ -19,6 +21,26 @@ async function search(page: Page, word: string, medium = "Film") {
   await page.goto("/add");
   await page.getByRole("button", { name: medium, exact: true }).click();
   await page.getByRole("searchbox", { name: "Search TMDB" }).fill(`${word} ${RUN}`);
+}
+
+/** The browser's film search for a word, once it's canceled. Call it before the cancel. */
+function canceled(page: Page, word: string) {
+  const predicate = (request: Request) => {
+    const url = new URL(request.url());
+    return (
+      url.pathname === "/api/metadata/search" &&
+      url.searchParams.get("source") === "tmdb_movie" &&
+      url.searchParams.get("q") === `${word} ${RUN}`
+    );
+  };
+  return page.waitForEvent("requestfailed", { predicate, timeout: 5_000 });
+}
+
+/** Waits until the stub has a search for a word, which it's holding. */
+async function heldSearch(word: string) {
+  const requests = async () =>
+    (await stubRequests(RUN)).filter(({ query }) => query === `${word} ${RUN}`);
+  await expect.poll(requests).toMatchObject([{ closed: false }]);
 }
 
 function rows(page: Page) {
@@ -92,4 +114,102 @@ test("adding a result posts only its source and id, and opens its page (AC4)", a
   ]);
   const others = fields.filter((field) => !inputs.includes(field));
   expect(JSON.stringify(others)).not.toMatch(/stalker|1979|http/i);
+});
+
+test("typing again cancels the search, and shows only the new one's results (AC2)", async ({
+  page,
+}) => {
+  await setSearch("movie", `metropolis ${RUN}`, "hold");
+  await search(page, "metropolis");
+  await heldSearch("metropolis");
+  const first = canceled(page, "metropolis");
+
+  await page.getByRole("searchbox", { name: "Search TMDB" }).fill(`nosferatu ${RUN}`);
+
+  expect((await first).failure()?.errorText).toBe("net::ERR_ABORTED");
+  await expect(rows(page)).toHaveText([`Nosferatu ${RUN}1922F. W. MurnauAdd`]);
+});
+
+test("changing the medium cancels the search, and searches the new one (AC2)", async ({ page }) => {
+  await setSearch("movie", `fargo ${RUN}`, "hold");
+  await search(page, "fargo");
+  await heldSearch("fargo");
+  const film = canceled(page, "fargo");
+
+  await page.getByRole("button", { name: "TV series", exact: true }).click();
+
+  expect((await film).failure()?.errorText).toBe("net::ERR_ABORTED");
+  await expect(page.getByRole("searchbox", { name: "Search TMDB" })).toHaveValue(`fargo ${RUN}`);
+  await expect(rows(page)).toHaveText([`Fargo ${RUN}2014Noah HawleyAdd`]);
+});
+
+test("a canceled search is dropped, and asks TMDB for no details (AC10)", async ({ page }) => {
+  const before = (await stubRequests(RUN)).length;
+  await setSearch("movie", `playtime ${RUN}`, "hold");
+  await search(page, "playtime");
+  await heldSearch("playtime");
+  const answered = page.waitForResponse("**/api/metadata/search?*");
+
+  await page.getByRole("searchbox", { name: "Search TMDB" }).fill(`ikiru ${RUN}`);
+
+  // Well under 5 seconds, when the app gives up on any search and closes its connection anyway.
+  await expect
+    .poll(async () => (await stubRequests(RUN))[before].closed, { timeout: 2_000 })
+    .toBe(true);
+  // Too late for the app to hear it, so it still asks for no details.
+  await setSearch("movie", `playtime ${RUN}`, "answer");
+  const [ikiru] = (await (await answered).json()).results;
+  await expect(rows(page)).toHaveText([`Ikiru ${RUN}1952Akira KurosawaAdd`]);
+  // The new search's details are here, so the list would show the canceled one's too.
+  expect((await stubRequests(RUN)).slice(before)).toEqual([
+    { path: "/3/search/movie", query: `playtime ${RUN}`, closed: true },
+    { path: "/3/search/movie", query: `ikiru ${RUN}`, closed: false },
+    { path: `/3/movie/${ikiru.externalId}`, query: null, closed: false },
+  ]);
+});
+
+test("a result lists the title you added by hand, and can be added as new (AC5)", async ({
+  page,
+}) => {
+  const byHand = await insertNode("film", `HEAT ${RUN}`, 1994);
+  await search(page, "heat");
+  const matches = rows(page).getByRole("list", { name: "You added this by hand" });
+  await expect(matches.getByRole("listitem")).toHaveText([`HEAT ${RUN}1994`]);
+
+  await matches.getByRole("link", { name: `HEAT ${RUN}` }).click();
+  await expect(page).toHaveURL(`/nodes/${byHand}`);
+
+  await search(page, "heat");
+  await rows(page).getByRole("button", { name: "Add as new", exact: true }).click();
+
+  const main = page.getByRole("main");
+  await expect(main.getByRole("heading", { level: 1 })).toHaveText(`Heat ${RUN}`);
+  await expect(main.getByText("1995", { exact: true })).toBeVisible();
+  await expect(page).toHaveURL(NODE_PAGE);
+  expect(page.url()).not.toContain(byHand);
+  expect(await countTitle(`HEAT ${RUN}`)).toBe(1);
+  expect(await countTitle(`Heat ${RUN}`)).toBe(1);
+});
+
+test("when TMDB fails, you can add by hand or retry (AC6)", async ({ page }) => {
+  await setSearch("movie", `alien ${RUN}`, "fail");
+  await search(page, "alien");
+  const failure = page.getByRole("main").getByText("TMDB isn't responding", { exact: true });
+  await expect(failure).toBeVisible();
+  await expect(page.getByRole("button", { name: "Retry" })).toBeVisible();
+
+  await page.getByRole("button", { name: "Add by hand" }).click();
+  await expect(page.getByLabel("Title", { exact: true })).toHaveValue(`alien ${RUN}`);
+  // Its own element, since the trigger's text also holds Base UI's ▼.
+  await expect(
+    page.getByLabel("Type", { exact: true }).getByText("Film", { exact: true }),
+  ).toBeVisible();
+
+  await page.getByRole("button", { name: "Film", exact: true }).click();
+  await expect(failure).toBeVisible();
+  await setSearch("movie", `alien ${RUN}`, "answer");
+  await page.getByRole("button", { name: "Retry" }).click();
+
+  await expect(rows(page)).toHaveText([`Alien ${RUN}1979Ridley ScottAdd`]);
+  await expect(failure).toHaveCount(0);
 });

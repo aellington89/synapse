@@ -5,10 +5,14 @@
 // (nodes.ts): a search for `<word> <RUN>` finds the titles below that hold the word, each given
 // " <RUN>" and an id counted from the run. So `deleteRun` removes what a spec adds, and spec files
 // running at once never share an id.
+//
+// A spec can hold a search, fail it, and read what the app has asked, through stub.ts. Those
+// requests come in under /stub/, and a search is named by its kind and its whole query, so one
+// spec's controls never touch another's.
 
-import { createServer } from "node:http";
+import { createServer, type ServerResponse } from "node:http";
 
-type Kind = "movie" | "tv";
+import type { Kind, Mode, StubRequest } from "./stub";
 
 /** A film with its directors, or a series with its creators. */
 type Title = { kind: Kind; name: string; date: string; people: string[] };
@@ -26,14 +30,22 @@ const TITLES: Title[] = [
   { kind: "tv", name: "Twin Peaks", date: "1990-04-08", people: ["Mark Frost", "David Lynch"] },
   { kind: "movie", name: "Solaris", date: "1972-03-20", people: ["Andrei Tarkovsky"] },
   { kind: "movie", name: "Stalker", date: "1979-05-25", people: ["Andrei Tarkovsky"] },
+  { kind: "movie", name: "Metropolis", date: "1927-01-10", people: ["Fritz Lang"] },
+  { kind: "movie", name: "Nosferatu", date: "1922-03-04", people: ["F. W. Murnau"] },
+  { kind: "movie", name: "Fargo", date: "1996-03-08", people: ["Joel Coen"] },
+  { kind: "tv", name: "Fargo", date: "2014-04-15", people: ["Noah Hawley"] },
+  { kind: "movie", name: "Playtime", date: "1967-12-16", people: ["Jacques Tati"] },
+  { kind: "movie", name: "Ikiru", date: "1952-10-09", people: ["Akira Kurosawa"] },
+  { kind: "movie", name: "Heat", date: "1995-12-15", people: ["Michael Mann"] },
+  { kind: "movie", name: "Alien", date: "1979-05-25", people: ["Ridley Scott"] },
 ];
 
 /** `<word> <RUN>`, where a run id is 8 hex characters (`newRun`). */
 const QUERY = /^(.+) ([0-9a-f]{8})$/;
 
 /**
- * Every title's poster, a path the app accepts, so a page that showed a result's cover would have an
- * image for the specs to find. The stub has no such file.
+ * Every title's poster, a path the app accepts, so a page that showed a result's cover would have
+ * an image for the specs to find. The stub has no such file.
  */
 const POSTER = "/stub.jpg";
 
@@ -94,9 +106,71 @@ function answer(url: URL, authorization: string | undefined): [number, unknown] 
   return [404, {}];
 }
 
-createServer((request, response) => {
-  const url = new URL(request.url!, "http://stub");
-  const [status, body] = answer(url, request.headers.authorization);
+/** Every request the app has sent, oldest first. */
+const requests: StubRequest[] = [];
+
+/** The searches a spec has set to `hold` or `fail`, by `searchKey`. */
+const modes = new Map<string, Mode>();
+
+/** What answers each held search, by `searchKey`. */
+const held = new Map<string, (() => void)[]>();
+
+function searchKey(kind: string | null, query: string | null): string {
+  return `${kind}/${query}`;
+}
+
+/** Whether a request was a search ending in the run, or for the details of one of its titles. */
+function isFrom({ path, query }: StubRequest, run: string): boolean {
+  if (query !== null) return query.endsWith(` ${run}`);
+  const offset = Number(path.split("/").at(-1)) - parseInt(run, 16);
+  return offset >= 1 && offset <= TITLES.length;
+}
+
+/** The status and the body for a spec's request (stub.ts). */
+function controlled(method: string | undefined, url: URL): [number, unknown] {
+  const params = url.searchParams;
+  if (method === "GET" && url.pathname === "/stub/requests") {
+    return [200, requests.filter((request) => isFrom(request, params.get("run") ?? ""))];
+  }
+  if (method === "PUT" && url.pathname === "/stub/search") {
+    const key = searchKey(params.get("kind"), params.get("query"));
+    const mode = params.get("mode") as Mode;
+    modes.set(key, mode);
+    if (mode === "answer") {
+      for (const release of held.get(key) ?? []) release();
+      held.delete(key);
+    }
+    return [200, {}];
+  }
+  return [404, {}];
+}
+
+function send(response: ServerResponse, [status, body]: [number, unknown]) {
   response.writeHead(status, { "Content-Type": "application/json" });
   response.end(JSON.stringify(body));
+}
+
+createServer((request, response) => {
+  const url = new URL(request.url!, "http://stub");
+  if (url.pathname.startsWith("/stub/")) {
+    return send(response, controlled(request.method, url));
+  }
+  const respond = () => send(response, answer(url, request.headers.authorization));
+  if (!url.pathname.startsWith("/3/")) return respond();
+
+  const query = url.searchParams.get("query");
+  const seen: StubRequest = { path: url.pathname, query, closed: false };
+  requests.push(seen);
+  response.on("close", () => {
+    seen.closed = !response.writableEnded;
+  });
+
+  const key = searchKey(url.pathname.replace("/3/search/", ""), query);
+  const mode = modes.get(key);
+  if (mode === "fail") return send(response, [503, {}]);
+  if (mode === "hold") {
+    held.set(key, [...(held.get(key) ?? []), respond]);
+    return;
+  }
+  respond();
 }).listen(Number(process.env.STUB_PORT), "127.0.0.1");
