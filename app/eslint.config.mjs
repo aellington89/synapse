@@ -17,6 +17,16 @@ const eslintConfig = defineConfig([
     "playwright-report/**",
     "test-results/**",
   ]),
+  // Prettier wraps code at 100 columns but leaves comments as typed, so only comments are held to
+  // it here. Code, and a comment after code on its line, are Prettier's.
+  {
+    rules: {
+      "max-len": [
+        "error",
+        { code: 1000, comments: 100, ignoreTrailingComments: true, ignoreUrls: true },
+      ],
+    },
+  },
 ]);
 
 export default eslintConfig;

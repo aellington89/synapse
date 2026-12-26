@@ -7,7 +7,7 @@ import type { ExternalIdSource, MetadataProvider } from "@/lib/metadata/types";
 
 const PROVIDERS: readonly MetadataProvider[] = [tmdbProvider];
 
-/** The provider that searches and details `source`, or null when none does, such as for a person. */
+/** The provider that searches and details `source`, or null when none does, as for a person. */
 export function getProvider(source: ExternalIdSource): MetadataProvider | null {
   return PROVIDERS.find((provider) => provider.sources.includes(source)) ?? null;
 }

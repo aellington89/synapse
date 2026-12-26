@@ -44,8 +44,8 @@ const TITLES: Title[] = [
 const QUERY = /^(.+) ([0-9a-f]{8})$/;
 
 /**
- * Every title's poster, a path the app accepts, so a page that showed a result's cover would have an
- * image for the specs to find. The stub has no such file.
+ * Every title's poster, a path the app accepts, so a page that showed a result's cover would have
+ * an image for the specs to find. The stub has no such file.
  */
 const POSTER = "/stub.jpg";
 
