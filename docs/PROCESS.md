@@ -61,8 +61,10 @@ project's global setup refuses to run unless `DATABASE_URL` and `PGDATABASE` bot
 `synapse_test`, so no test touches the real `synapse` database. The end-to-end tests need the
 same Postgres, since Playwright's readiness check is `/api/health`, which answers 503 until the
 database does. `playwright.config.ts` runs the same guard as it loads, before the build starts,
-because Playwright starts its web server before any global setup. The audit needs the npm registry, so
-it isn't in the Verify fact: `npm --prefix app run check:audit` runs it. `check-docs.mjs` checks
+because Playwright starts its web server before any global setup. It also starts a stand-in for TMDB
+(`app/e2e/support/provider-stub.ts`) on the port after `E2E_PORT` and points the app at it, so
+neither the suite nor CI calls TMDB or needs a token. The audit needs the npm registry, so it
+isn't in the Verify fact: `npm --prefix app run check:audit` runs it. `check-docs.mjs` checks
 mentions of `~/.claude/dev_process/`, `app/node_modules/`, and files git ignores, such as
 `app/.env.local`, only where they exist, so CI (which has no dev_process clone, runs it before
 `npm ci`, and has no local env files) skips them and a local run covers them.

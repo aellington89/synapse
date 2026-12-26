@@ -83,7 +83,12 @@ Layout of `app/`, the only Node package (run npm commands there, or with `npm --
   is `/api/health`, and `playwright.config.ts` refuses any database but `synapse_test` as it loads.
   `synapse_test` holds dev rows too, so a spec file takes a `newRun()` from `e2e/support/nodes.ts`,
   ends every title it creates with ` <RUN>`, asserts only on those, and calls `deleteRun` in
-  `afterAll`.
+  `afterAll`. The suite never calls TMDB: the config starts `e2e/support/provider-stub.ts` in its
+  place, which answers a search for `<word> <RUN>` with its titles that hold the word. A spec holds,
+  fails, or releases a search, and lists what the app asked, through `e2e/support/stub.ts`. Give a
+  case titles no other case searches when it adds one or counts requests, since the app caches
+  details. To show that the app canceled a held search, wait under 5 seconds for it to close: the
+  app gives up on any search then, which closes it too.
 
 Outside `app/`, `scripts/check-docs.mjs` is the docs check (links, repo paths, sentence-case
 headings, American spelling), on `scripts/docs-lint.mjs`: a copy of dev_process's
