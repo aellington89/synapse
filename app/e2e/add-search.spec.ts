@@ -1,4 +1,4 @@
-import { expect, type Page, test } from "@playwright/test";
+import { expect, type Page, type Request, test } from "@playwright/test";
 
 import { countTitle, deleteRun, insertNode, newRun } from "./support/nodes";
 import { setSearch, stubRequests } from "./support/stub";
@@ -25,14 +25,15 @@ async function search(page: Page, word: string, medium = "Film") {
 
 /** The browser's search request for a word, once it's canceled. Call it before the cancel. */
 function canceled(page: Page, word: string, source = "tmdb_movie") {
-  return page.waitForEvent("requestfailed", (request) => {
+  const predicate = (request: Request) => {
     const url = new URL(request.url());
     return (
       url.pathname === "/api/metadata/search" &&
       url.searchParams.get("source") === source &&
       url.searchParams.get("q") === `${word} ${RUN}`
     );
-  });
+  };
+  return page.waitForEvent("requestfailed", { predicate, timeout: 5_000 });
 }
 
 /** Waits until the stub has a search for a word, which it's holding. */
