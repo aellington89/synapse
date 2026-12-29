@@ -391,7 +391,10 @@ describe("providerFetch, answered with malformed HTTP", () => {
 
     const error = await sendBody("client_secret=secret", `http://127.0.0.1:${port}/token`);
     expect(error).toMatchObject({ name: "ProviderUnavailable", status: null });
-    expect((error as Error).message).toMatch(/^IGDB is unreachable: /);
+    // The parser's own reason, so a reset connection, whose error holds no bytes, can't pass.
+    expect((error as Error).message).toMatch(
+      /^IGDB is unreachable: Response does not match the HTTP\/1\.1 protocol/,
+    );
     expect(inspect(error)).not.toMatch(/hush|secret/);
   });
 });
