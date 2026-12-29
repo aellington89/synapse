@@ -20,7 +20,10 @@ const USABLE_TOKEN = /^[\x21-\x7E]+$/;
 
 type KeptToken = {
   token: string;
-  /** In `performance.now()` milliseconds, a monotonic clock. */
+  /**
+   * In `performance.now()` milliseconds, a monotonic clock. It can stop while the host sleeps, so a
+   * token can outlive its expiry here. IGDB's 401 then tells the caller to drop it.
+   */
   renewAt: number;
 };
 
@@ -71,8 +74,9 @@ async function fetchToken(): Promise<KeptToken> {
 
 /**
  * The token to send IGDB: the one kept, until five minutes before it expires, or a new one.
- * Rejects as `providerFetch` does, and with `ProviderError` when Twitch's answer can't be used or
- * either Twitch variable isn't set. A failure isn't kept, so the next call asks again.
+ * When it has to ask Twitch, it rejects as `providerFetch` does, and with `ProviderError` when the
+ * answer can't be used or either Twitch variable isn't set. A failure isn't kept, so the next call
+ * asks again.
  */
 export async function igdbToken(): Promise<string> {
   const { kept } = state();
