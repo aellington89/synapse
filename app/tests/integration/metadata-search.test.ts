@@ -192,7 +192,11 @@ describe("GET /api/metadata/search", () => {
 
   // A provider's error is logged by its own message, not by its cause's, which says less.
   it.each([
-    [502, "unavailable", new ProviderUnavailable("TMDB", null, "TMDB is unreachable: ENOTFOUND")],
+    [
+      502,
+      "unavailable",
+      new ProviderUnavailable("TMDB", null, "TMDB is unreachable for /3/search/movie: ENOTFOUND"),
+    ],
     [500, "failed", new ProviderError("TMDB", 200, "TMDB answered /3/search/movie with no JSON")],
   ])("answers %i %s, and logs the provider's message (AC6)", async (status, error, thrown) => {
     thrown.cause = new TypeError("fetch failed");

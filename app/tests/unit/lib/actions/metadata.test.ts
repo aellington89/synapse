@@ -94,9 +94,14 @@ describe("addFromSearchAction", () => {
   it.each<[string, Error, string, string]>([
     [
       "TMDB is unreachable",
-      new ProviderUnavailable("TMDB", null, "TMDB is unreachable: ENOTFOUND", new Error("fetch")),
+      new ProviderUnavailable(
+        "TMDB",
+        null,
+        "TMDB is unreachable for /3/movie/27205: ENOTFOUND",
+        new Error("fetch"),
+      ),
       "TMDB isn't responding. Try again.",
-      "TMDB is unreachable: ENOTFOUND",
+      "TMDB is unreachable for /3/movie/27205: ENOTFOUND",
     ],
     [
       "TMDB has no such title",

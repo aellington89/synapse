@@ -192,7 +192,7 @@ describe("providerFetch", () => {
     const error = await send();
     expect(error).toBeInstanceOf(ProviderUnavailable);
     expect((error as Error).message).toBe(
-      "TMDB is unreachable: connect ECONNREFUSED 192.0.2.1:443; connect ECONNREFUSED 192.0.2.2:443",
+      "TMDB is unreachable for /3/search/movie: connect ECONNREFUSED 192.0.2.1:443; connect ECONNREFUSED 192.0.2.2:443",
     );
   });
 
@@ -393,7 +393,7 @@ describe("providerFetch, answered with malformed HTTP", () => {
     expect(error).toMatchObject({ name: "ProviderUnavailable", status: null });
     // The parser's own reason, so a reset connection, whose error holds no bytes, can't pass.
     expect((error as Error).message).toMatch(
-      /^IGDB is unreachable: Response does not match the HTTP\/1\.1 protocol/,
+      /^IGDB is unreachable for \/token: Response does not match the HTTP\/1\.1 protocol/,
     );
     expect(inspect(error)).not.toMatch(/hush|secret/);
   });
