@@ -37,7 +37,8 @@ export class ProviderRecordUnusable extends ProviderError {}
 
 /**
  * Why a search or an add failed, for its log line. A provider's error says so in its own message,
- * where `reason` would give its cause's, such as "fetch failed". Any other error is `reason`'s.
+ * where `reason` would give its cause's, such as a timeout's "This operation was aborted". Any
+ * other error is `reason`'s.
  */
 export function failureReason(error: unknown): string {
   return error instanceof ProviderError ? error.message : reason(error);
@@ -184,12 +185,9 @@ export async function providerFetch(url: string, options: ProviderFetchOptions):
       if (!(error.cause instanceof Error)) {
         throw new ProviderError(provider, null, `fetch refused ${provider}'s URL for ${path}`);
       }
-      throw new ProviderUnavailable(
-        provider,
-        null,
-        `${provider} is unreachable: ${reason(error)}`,
-        error,
-      );
+      // The message says why, and the error isn't the cause: when a response breaks HTTP itself,
+      // it holds the raw bytes from the fault on, which can include a token.
+      throw new ProviderUnavailable(provider, null, `${provider} is unreachable: ${reason(error)}`);
     }
     throw error;
   } finally {

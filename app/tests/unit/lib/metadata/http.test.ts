@@ -1,10 +1,14 @@
 // How a provider request is sent (#7, Requests): after its throttle slot, with the User-Agent and
 // a deadline, and with each failure mapped to the error the route and the action answer by (AC6).
 // `fetch` is stubbed and the timers are fake, so no request leaves the test, but for the redirect
-// cases, which send real ones to servers on loopback.
+// and malformed-response cases, which send real ones to servers on loopback.
 
 import { createServer, type RequestListener, type Server } from "node:http";
-import type { AddressInfo } from "node:net";
+import {
+  createServer as createTcpServer,
+  type AddressInfo,
+  type Server as TcpServer,
+} from "node:net";
 import { inspect } from "node:util";
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -349,5 +353,45 @@ describe("providerFetch, answered with a redirect to another host", () => {
   it("follows it for a GET", async () => {
     expect(await providerFetch(url, { provider: "TMDB", timeoutMs: 5000 })).toEqual({});
     expect(received).toEqual(["GET "]);
+  });
+});
+
+// Real responses, since the error that holds their bytes is the HTTP parser's own. A raw server
+// sends them, because node:http refuses to write a malformed one.
+describe("providerFetch, answered with malformed HTTP", () => {
+  const token = '{"access_token":"hush"}';
+  let server: TcpServer | undefined;
+
+  beforeEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+  });
+
+  afterEach(async () => {
+    await new Promise((resolve) => (server ? server.close(resolve) : resolve(undefined)));
+    server = undefined;
+  });
+
+  // `inspect` prints an error's whole cause chain, where the parser's error has the raw bytes from
+  // the fault on: in Twitch's answer, the token.
+  it.each([
+    { fault: "header", response: `HTTP/1.1 200 OK\r\nBad Header\r\n\r\n${token}` },
+    {
+      fault: "chunk size",
+      response: `HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\nzz\r\n${token}`,
+    },
+  ])("keeps what follows a malformed $fault out of its error", async ({ response }) => {
+    const raw = createTcpServer((socket) => {
+      socket.on("error", () => {});
+      socket.once("data", () => socket.end(response));
+    });
+    server = raw;
+    await new Promise<void>((resolve) => raw.listen(0, "127.0.0.1", resolve));
+    const { port } = raw.address() as AddressInfo;
+
+    const error = await sendBody("client_secret=secret", `http://127.0.0.1:${port}/token`);
+    expect(error).toMatchObject({ name: "ProviderUnavailable", status: null });
+    expect((error as Error).message).toMatch(/^IGDB is unreachable: /);
+    expect(inspect(error)).not.toMatch(/hush|secret/);
   });
 });
