@@ -1,12 +1,13 @@
 import { igdbConfig } from "@/lib/metadata/config";
-import { ProviderError, providerFetch } from "@/lib/metadata/http";
+import { ProviderError, ProviderUnavailable, providerFetch } from "@/lib/metadata/http";
 
 // The token IGDB takes, which Twitch gives for the id and secret of your Twitch app (#110, The
 // token). One lasts about 60 days, and an app may hold only 25 at once before the oldest stop
-// working, so it's kept in memory and reused, never fetched for each request. It lives on
-// globalThis, as the details cache does, so `next dev`'s reloads find one token.
+// working, so it's kept in memory and reused, never fetched for each request, and callers that need
+// one at the same moment share one request. It lives on globalThis, as the details cache does, so
+// `next dev`'s reloads find one token.
 
-/** The deadline for Twitch's answer, the throttle wait included. */
+/** The deadline for Twitch's answer, the throttle wait included, whoever is waiting for it. */
 const TOKEN_TIMEOUT_MS = 5_000;
 
 /** How long before a token expires it's renewed. */
@@ -27,12 +28,18 @@ type KeptToken = {
   renewAt: number;
 };
 
+type State = {
+  kept: KeptToken | null;
+  /** The request every caller waits on, while there is one. */
+  pending: Promise<string> | null;
+};
+
 const STATE_KEY = "__synapseIgdbToken";
 
 // Read on each call rather than once at import, so every copy of this module finds one token.
-function state(): { kept: KeptToken | null } {
-  const global = globalThis as unknown as Record<typeof STATE_KEY, { kept: KeptToken | null }>;
-  return (global[STATE_KEY] ??= { kept: null });
+function state(): State {
+  const global = globalThis as unknown as Record<typeof STATE_KEY, State>;
+  return (global[STATE_KEY] ??= { kept: null, pending: null });
 }
 
 /** An answer without a usable field. It names the field, never its value: this error is logged. */
@@ -73,17 +80,61 @@ async function fetchToken(): Promise<KeptToken> {
 }
 
 /**
- * The token to send IGDB: the one kept, until five minutes before it expires, or a new one.
- * When it has to ask Twitch, it rejects as `providerFetch` does, and with `ProviderError` when the
- * answer can't be used or either Twitch variable isn't set. A failure isn't kept, so the next call
- * asks again.
+ * Fetches the token for every caller waiting, and keeps it. It's no longer pending by the time any
+ * of them has its answer, so one that asks again, after a failure or a 401, starts a new request.
  */
-export async function igdbToken(): Promise<string> {
-  const { kept } = state();
-  if (kept && performance.now() < kept.renewAt) return kept.token;
-  const fetched = await fetchToken();
-  state().kept = fetched;
-  return fetched.token;
+async function renew(): Promise<string> {
+  try {
+    const fetched = await fetchToken();
+    state().kept = fetched;
+    return fetched.token;
+  } finally {
+    state().pending = null;
+  }
+}
+
+export type IgdbTokenOptions = {
+  /** The caller's cancel. Its abort rejects with its own reason, and leaves the request running. */
+  signal?: AbortSignal;
+  /** How long the caller waits. Past it, `igdbToken` rejects with `ProviderUnavailable`. */
+  timeoutMs: number;
+};
+
+/** Waits for the shared request, until the caller cancels or runs out of time. It runs on. */
+async function waitFor(
+  pending: Promise<string>,
+  { signal, timeoutMs }: IgdbTokenOptions,
+): Promise<string> {
+  const { promise: left, reject: leave } = Promise.withResolvers<never>();
+  const onAbort = () => leave(signal!.reason);
+  signal?.addEventListener("abort", onAbort, { once: true });
+  const timer = setTimeout(() => {
+    const message = `Twitch gave IGDB no token within ${timeoutMs} ms`;
+    leave(new ProviderUnavailable("IGDB", null, message));
+  }, timeoutMs);
+  try {
+    // The race goes on handling `pending`, so a request that fails once every caller has left
+    // isn't an unhandled rejection.
+    return await Promise.race([pending, left]);
+  } finally {
+    clearTimeout(timer);
+    signal?.removeEventListener("abort", onAbort);
+  }
+}
+
+/**
+ * The token to send IGDB: the one kept, until five minutes before it expires, or a new one, from
+ * one request shared by every caller waiting. That request has its own deadline and takes no
+ * caller's signal, so typing again doesn't cancel the token the next search needs.
+ * When it fails, every caller waiting rejects as `providerFetch` does, or with `ProviderError` when
+ * the answer can't be used or either Twitch variable isn't set. A failure isn't kept, so the next
+ * call asks again.
+ */
+export async function igdbToken({ signal, timeoutMs }: IgdbTokenOptions): Promise<string> {
+  signal?.throwIfAborted();
+  const current = state();
+  if (current.kept && performance.now() < current.kept.renewAt) return current.kept.token;
+  return waitFor((current.pending ??= renew()), { signal, timeoutMs });
 }
 
 /**
