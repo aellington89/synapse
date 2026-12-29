@@ -105,6 +105,20 @@ describe("igdbToken", () => {
     expect(inspect(error)).not.toContain("hush");
   });
 
+  // The provider is IGDB, so the path is what tells the log that Twitch is the one that failed.
+  it("names Twitch's path when it can't be reached, as ProviderUnavailable", async () => {
+    fetchMock.mockRejectedValue(
+      new TypeError("fetch failed", { cause: new Error("other side closed") }),
+    );
+    const error = await ask();
+    expect(error).toMatchObject({
+      name: "ProviderUnavailable",
+      status: null,
+      message: "IGDB is unreachable for /oauth2/token: other side closed",
+    });
+    expect(inspect(error)).not.toContain("hush");
+  });
+
   it("answers a refused app with ProviderError, and asks again the next time", async () => {
     fetchMock.mockResolvedValueOnce(
       Response.json({ status: 400, message: "invalid client" }, { status: 400 }),

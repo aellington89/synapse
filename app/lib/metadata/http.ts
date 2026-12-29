@@ -187,7 +187,11 @@ export async function providerFetch(url: string, options: ProviderFetchOptions):
       }
       // The message says why, and the error isn't the cause: when a response breaks HTTP itself,
       // it holds the raw bytes from the fault on, which can include a token.
-      throw new ProviderUnavailable(provider, null, `${provider} is unreachable: ${reason(error)}`);
+      throw new ProviderUnavailable(
+        provider,
+        null,
+        `${provider} is unreachable for ${path}: ${reason(error)}`,
+      );
     }
     throw error;
   } finally {
