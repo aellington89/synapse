@@ -66,7 +66,17 @@ describe("docker-compose.yml", () => {
 
   it("passes the app the metadata providers' variables, blank when unset", () => {
     const environment = compose.services.app.environment ?? {};
-    for (const name of ["TMDB_READ_TOKEN", "METADATA_CONTACT", "TMDB_API_URL", "TMDB_IMAGE_URL"]) {
+    for (const name of [
+      "TMDB_READ_TOKEN",
+      "METADATA_CONTACT",
+      "TMDB_API_URL",
+      "TMDB_IMAGE_URL",
+      "TWITCH_CLIENT_ID",
+      "TWITCH_CLIENT_SECRET",
+      "IGDB_API_URL",
+      "IGDB_IMAGE_URL",
+      "TWITCH_TOKEN_URL",
+    ]) {
       expect(environment[name]).toBe(`\${${name}:-}`);
     }
   });

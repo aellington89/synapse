@@ -30,6 +30,14 @@ issues, and [the changelog](CHANGELOG.md) records what has landed.
    rather than block the install. Leave `TMDB_API_URL` and `TMDB_IMAGE_URL` unset: they default
    to TMDB's own servers, and only the end-to-end tests change them.
 
+   `TWITCH_CLIENT_ID` and `TWITCH_CLIENT_SECRET` are for game search on IGDB, which signs in
+   through Twitch. Game search isn't on the Add page yet (#110), so you can leave them until it
+   is. To get them, turn on two-factor sign-in for your Twitch account, then
+   [register an application](https://dev.twitch.tv/console/apps/create) with `localhost` as its
+   OAuth Redirect URL, which IGDB doesn't use, and Confidential as its Client Type. Open it under
+   [your applications](https://dev.twitch.tv/console/apps), and press New Secret for the secret.
+   Leave `IGDB_API_URL`, `IGDB_IMAGE_URL`, and `TWITCH_TOKEN_URL` unset too.
+
 2. From the repository root, start the stack:
 
    ```bash

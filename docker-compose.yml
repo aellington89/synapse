@@ -97,6 +97,11 @@ services:
       METADATA_CONTACT: ${METADATA_CONTACT:-}
       TMDB_API_URL: ${TMDB_API_URL:-}
       TMDB_IMAGE_URL: ${TMDB_IMAGE_URL:-}
+      TWITCH_CLIENT_ID: ${TWITCH_CLIENT_ID:-}
+      TWITCH_CLIENT_SECRET: ${TWITCH_CLIENT_SECRET:-}
+      IGDB_API_URL: ${IGDB_API_URL:-}
+      IGDB_IMAGE_URL: ${IGDB_IMAGE_URL:-}
+      TWITCH_TOKEN_URL: ${TWITCH_TOKEN_URL:-}
     depends_on:
       migrate:
         condition: service_completed_successfully
