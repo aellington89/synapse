@@ -28,10 +28,10 @@ as a fallback for ongoing plays. The owner uses Steam, Spotify, and Rate Your Mu
 come first.
 
 It comes after Phase 1 because it writes into Phase 1's tables through Phase 1's paths. Imported
-titles are added the way a search result is (1.4, 1.5). Every edge goes through `validateEdge`
-(Phase 1 §3.2). Every table is covered by the export's completeness test (1.16). It comes before
-Phase 3 because automatic credit edges need real data to be worth reviewing. Phase 3 reads the
-credits that Phase 1 and Phase 2 keep in `metadata`.
+titles are added the way a search result is (1.4, 1.5.1, 1.5.2). Every edge goes through
+`validateEdge` (Phase 1 §3.2). Every table is covered by the export's completeness test (1.16). It
+comes before Phase 3 because automatic credit edges need real data to be worth reviewing. Phase 3
+reads the credits that Phase 1 and Phase 2 keep in `metadata`.
 
 ## 2. Goals and non-goals
 
@@ -168,12 +168,12 @@ roles have no DDL (Phase 1 §5).
   the resolution and enqueues an `apply_rows` job. The one exception is a changed RYM rating
   (§4). Accepting it changes data you own, so the app applies it, not the worker.
 - **The add path:** applying a matched row adds a title by the same path as adding a search
-  result (1.4, 1.5). That path is a function that takes a database handle, with the server
+  result (1.4, 1.5.1, 1.5.2). That path is a function that takes a database handle, with the server
   action as a thin wrapper around it, so the worker calls it directly. This is amended in 1.4's
-  spec (#7), and 1.5 (#8) shares it. It fetches the title's details, then commits the node and
-  its external id, then fetches the cover with 1.4.1's checks, outside the transaction. If the
-  cover fetch fails, the title is saved without a cover, as 1.4.1 already does (Phase 1 §4,
-  Cover fetch checks). The external id deduplicates: the function inserts it with
+  spec (#7), and 1.5.1 (#110) and 1.5.2 (#111) share it. It fetches the title's details, then
+  commits the node and its external id, then fetches the cover with 1.4.1's checks, outside the
+  transaction. If the cover fetch fails, the title is saved without a cover, as 1.4.1 already does
+  (Phase 1 §4, Cover fetch checks). The external id deduplicates: the function inserts it with
   `ON CONFLICT DO NOTHING`, then reads the existing node, so the worker never needs `UPDATE` on a
   graph table for it (§4, Worker privileges).
 - **Throttles shared between processes:** Phase 1's per-provider throttles live in the app
