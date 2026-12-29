@@ -239,8 +239,13 @@ describe("igdbToken, shared by its callers", () => {
     expect(await canceled).toBe(typing.signal.reason);
     expect(fetchMock.mock.calls[0][1]?.signal?.aborted).toBe(false);
 
+    // The next search joins the request that's still running.
+    const next = igdbToken(WAIT);
+    await vi.advanceTimersByTimeAsync(250);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+
     twitch.resolve(answer("token-1"));
-    expect(await other).toBe("token-1");
+    expect(await Promise.all([other, next])).toEqual(["token-1", "token-1"]);
     expect(await ask()).toBe("token-1");
     expect(fetchMock).toHaveBeenCalledTimes(1);
   });
