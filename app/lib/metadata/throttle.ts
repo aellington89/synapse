@@ -6,8 +6,11 @@ import type { ProviderName } from "@/lib/metadata/types";
 // pool is (lib/db/index.ts), because `next dev`'s reloads would otherwise start a second one
 // beside the first. 2.1 (#26) moves the throttle into Postgres, for the worker.
 
-/** The least time between two requests to a provider: TMDB's 50 ms is 20 a second. */
-export const THROTTLE_INTERVAL_MS: Record<ProviderName, number> = { TMDB: 50 };
+/**
+ * The least time between two requests to a provider: TMDB's 50 ms is 20 a second, and IGDB's
+ * 250 ms is the 4 a second it allows (https://api-docs.igdb.com/#rate-limits).
+ */
+export const THROTTLE_INTERVAL_MS: Record<ProviderName, number> = { TMDB: 50, IGDB: 250 };
 
 type Waiter = { grant: () => void };
 

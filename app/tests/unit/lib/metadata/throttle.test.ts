@@ -1,19 +1,24 @@
-// The per-provider throttle (AC10): TMDB gets at most 20 requests a second, in the order they were
-// asked, and a request canceled while it waits leaves without taking a slot. The timers are fake,
-// so a second passes at once.
+// The per-provider throttle (#7's AC10, #110's AC5): TMDB gets at most 20 requests a second and
+// IGDB 4, in the order they were asked, and a request canceled while it waits leaves without
+// taking a slot. The timers are fake, so a second passes at once.
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { THROTTLE_INTERVAL_MS, waitForSlot } from "@/lib/metadata/throttle";
+import type { ProviderName } from "@/lib/metadata/types";
 
 const STATE_KEY = "__synapseMetadataThrottles";
 
 /** Queues `count` requests, and records when each is granted, by its index. */
-function queue(count: number, signals: (AbortSignal | undefined)[] = []) {
+function queue(
+  count: number,
+  signals: (AbortSignal | undefined)[] = [],
+  provider: ProviderName = "TMDB",
+) {
   const granted: { index: number; at: number }[] = [];
   const start = performance.now();
   const promises = Array.from({ length: count }, (_, index) =>
-    waitForSlot("TMDB", signals[index]).then(() => {
+    waitForSlot(provider, signals[index]).then(() => {
       granted.push({ index, at: performance.now() - start });
     }),
   );
@@ -49,6 +54,21 @@ describe("waitForSlot", () => {
     await vi.advanceTimersByTimeAsync(1);
     expect(granted).toHaveLength(21);
     expect(granted.at(-1)).toEqual({ index: 20, at: 1000 });
+  });
+
+  it("sends IGDB at most 4 in a second: of 5 queued at once, the 5th goes at 1000 ms", async () => {
+    const { granted } = queue(5, [], "IGDB");
+    await vi.advanceTimersByTimeAsync(999);
+    expect(granted.map(({ at }) => at)).toEqual([0, 250, 500, 750]);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(granted.at(-1)).toEqual({ index: 4, at: 1000 });
+  });
+
+  it("queues each provider on its own: IGDB's wait doesn't hold up TMDB", async () => {
+    queue(2, [], "IGDB");
+    const { granted } = queue(1);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(granted).toEqual([{ index: 0, at: 0 }]);
   });
 
   it("grants requests in the order they were asked", async () => {

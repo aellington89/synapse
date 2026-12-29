@@ -3,9 +3,16 @@
 
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { metadataContact, tmdbConfig } from "@/lib/metadata/config";
+import { igdbConfig, metadataContact, tmdbConfig } from "@/lib/metadata/config";
 
 const VARIABLES = ["TMDB_READ_TOKEN", "METADATA_CONTACT", "TMDB_API_URL", "TMDB_IMAGE_URL"];
+const IGDB_VARIABLES = [
+  "TWITCH_CLIENT_ID",
+  "TWITCH_CLIENT_SECRET",
+  "IGDB_API_URL",
+  "IGDB_IMAGE_URL",
+  "TWITCH_TOKEN_URL",
+];
 
 function unsetAll() {
   for (const name of VARIABLES) vi.stubEnv(name, undefined);
@@ -54,5 +61,33 @@ describe("tmdbConfig and metadataContact", () => {
     expect(tmdbConfig().readToken).toBeNull();
     vi.stubEnv("TMDB_READ_TOKEN", "later");
     expect(tmdbConfig().readToken).toBe("later");
+  });
+});
+
+describe("igdbConfig", () => {
+  it.each([undefined, "", " \t\n"])("defaults the URLs, with no credentials, for %j", (blank) => {
+    for (const name of IGDB_VARIABLES) vi.stubEnv(name, blank);
+    expect(igdbConfig()).toEqual({
+      clientId: null,
+      clientSecret: null,
+      apiUrl: "https://api.igdb.com",
+      imageUrl: "https://images.igdb.com/igdb/image/upload",
+      tokenUrl: "https://id.twitch.tv/oauth2/token",
+    });
+  });
+
+  it("uses the values given, trimmed, without the URLs' trailing slashes", () => {
+    vi.stubEnv("TWITCH_CLIENT_ID", " id ");
+    vi.stubEnv("TWITCH_CLIENT_SECRET", " hush\n");
+    vi.stubEnv("IGDB_API_URL", "http://127.0.0.1:4010/");
+    vi.stubEnv("IGDB_IMAGE_URL", "http://127.0.0.1:4010/images//");
+    vi.stubEnv("TWITCH_TOKEN_URL", "http://127.0.0.1:4010/token/");
+    expect(igdbConfig()).toEqual({
+      clientId: "id",
+      clientSecret: "hush",
+      apiUrl: "http://127.0.0.1:4010",
+      imageUrl: "http://127.0.0.1:4010/images",
+      tokenUrl: "http://127.0.0.1:4010/token",
+    });
   });
 });

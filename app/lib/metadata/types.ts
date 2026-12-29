@@ -10,7 +10,7 @@ import type { ByHandMatch } from "@/lib/nodes/external-ids";
 export type ExternalIdSource = (typeof EXTERNAL_ID_SOURCES)[number];
 
 /** A provider's name, as the throttle and the messages know it. #86 adds Open Library. */
-export type ProviderName = "TMDB";
+export type ProviderName = "TMDB" | "IGDB";
 
 /** A title type a provider can return: `tmdb_movie` is a `film`, and `tmdb_tv` a `tv`. */
 export type ProviderTitleType = (typeof TITLE_TYPES)[number];
