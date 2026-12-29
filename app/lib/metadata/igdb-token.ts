@@ -96,7 +96,10 @@ async function renew(): Promise<string> {
 export type IgdbTokenOptions = {
   /** The caller's cancel. Its abort rejects with its own reason, and leaves the request running. */
   signal?: AbortSignal;
-  /** How long the caller waits. Past it, `igdbToken` rejects with `ProviderUnavailable`. */
+  /**
+   * The longest the caller waits. Past it, `igdbToken` rejects with `ProviderUnavailable`. It can
+   * reject sooner: a caller that joins a request late gets that request's failure.
+   */
   timeoutMs: number;
 };
 
