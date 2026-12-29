@@ -1,6 +1,11 @@
 // How a provider request is sent (#7, Requests): after its throttle slot, with the User-Agent and
 // a deadline, and with each failure mapped to the error the route and the action answer by (AC6).
-// `fetch` is stubbed and the timers are fake, so no request leaves the test.
+// `fetch` is stubbed and the timers are fake, so no request leaves the test, but for the redirect
+// cases, which send real ones to servers on loopback.
+
+import { createServer, type RequestListener, type Server } from "node:http";
+import type { AddressInfo } from "node:net";
+import { inspect } from "node:util";
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -32,6 +37,16 @@ function send(options: { signal?: AbortSignal; timeoutMs?: number; token?: strin
     timeoutMs: options.timeoutMs ?? 5000,
     signal: options.signal,
     headers: { Authorization: `Bearer ${options.token ?? "token"}` },
+  }).catch((error: unknown) => error);
+}
+
+/** Sends a POST with a body, as IGDB's queries and Twitch's form are, and settles it. */
+function sendBody(body = "client_secret=hush", url = "https://id.twitch.tv/oauth2/token") {
+  return providerFetch(url, {
+    provider: "IGDB",
+    timeoutMs: 5000,
+    headers: { "Content-Type": "application/x-www-form-urlencoded" },
+    body,
   }).catch((error: unknown) => error);
 }
 
@@ -74,6 +89,31 @@ describe("providerFetch", () => {
     expect(headers.get("User-Agent")).toBe("Synapse (+owner@example.com)");
     expect(headers.get("Accept")).toBe("application/json");
     expect(headers.get("Authorization")).toBe("Bearer token");
+    expect(init).not.toHaveProperty("method");
+    expect(init).not.toHaveProperty("body");
+  });
+
+  it.each(["client_secret=hush", ""])("sends the body %j as a POST", async (body) => {
+    vi.stubEnv("METADATA_CONTACT", "");
+    fetchMock.mockResolvedValue(Response.json({ access_token: "token" }));
+
+    expect(await sendBody(body)).toEqual({ access_token: "token" });
+    const [, init] = fetchMock.mock.calls[0];
+    expect(init).toMatchObject({ method: "POST", body });
+    const headers = new Headers(init?.headers);
+    expect(headers.get("Content-Type")).toBe("application/x-www-form-urlencoded");
+    expect(headers.get("User-Agent")).toBe("Synapse");
+  });
+
+  // A POST's path names an endpoint, not a record, so its 404 means a wrong URL in .env.
+  it.each([
+    { status: 404, name: "ProviderError" },
+    { status: 400, name: "ProviderError" },
+    { status: 429, name: "ProviderUnavailable" },
+    { status: 503, name: "ProviderUnavailable" },
+  ])("answers a $status to a request with a body with $name", async ({ status, name }) => {
+    fetchMock.mockResolvedValue(new Response("", { status }));
+    expect(await sendBody()).toMatchObject({ name, provider: "IGDB", status });
   });
 
   it.each([undefined, "  "])(
@@ -251,5 +291,63 @@ describe("providerFetch", () => {
     expect(error).not.toBeInstanceOf(ProviderUnavailable);
     expect((error as Error).message).toContain("/3/search/movie");
     expect((error as Error).message).not.toContain("secret");
+  });
+
+  // JSON.parse's message quotes the text around the fault, which in Twitch's answer can be the
+  // token. `inspect` prints an error's whole cause chain.
+  it("keeps a body that isn't JSON out of its error, and out of the error's cause", async () => {
+    fetchMock.mockResolvedValue(new Response('{"access_token":"hush"oops}'));
+    const error = await sendBody();
+    expect(error).toMatchObject({ name: "ProviderError", status: 200 });
+    expect((error as Error).cause).toBeUndefined();
+    expect(inspect(error)).not.toMatch(/hush|oops/);
+  });
+});
+
+// Real requests, since a stub could show only that `redirect` was passed, not what fetch sends.
+describe("providerFetch, answered with a redirect to another host", () => {
+  const servers: Server[] = [];
+  const received: string[] = [];
+  let url = "";
+
+  async function listen(listener: RequestListener): Promise<string> {
+    const server = createServer(listener);
+    servers.push(server);
+    await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+    return `http://127.0.0.1:${(server.address() as AddressInfo).port}/token`;
+  }
+
+  beforeEach(async () => {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+    received.length = 0;
+    const elsewhere = await listen(async (request, response) => {
+      let body = "";
+      for await (const chunk of request) body += chunk;
+      received.push(`${request.method} ${body}`);
+      response.end("{}");
+    });
+    url = await listen((_request, response) => {
+      response.writeHead(307, { Location: elsewhere }).end();
+    });
+  });
+
+  afterEach(async () => {
+    for (const server of servers.splice(0)) {
+      server.closeAllConnections();
+      await new Promise((resolve) => server.close(resolve));
+    }
+  });
+
+  it("refuses it for a request with a body, sending the secret nowhere else", async () => {
+    const error = await sendBody("client_secret=hush", url);
+    expect(received).toEqual([]);
+    expect(error).toMatchObject({ name: "ProviderUnavailable", status: null });
+    expect(inspect(error)).not.toContain("hush");
+  });
+
+  it("follows it for a GET", async () => {
+    expect(await providerFetch(url, { provider: "TMDB", timeoutMs: 5000 })).toEqual({});
+    expect(received).toEqual(["GET "]);
   });
 });

@@ -25,7 +25,7 @@ export class ProviderError extends Error {
 /** A 429, a 5xx, a timeout, or a network failure: worth trying again later. */
 export class ProviderUnavailable extends ProviderError {}
 
-/** A 404: the provider has no such record. */
+/** A GET's 404: the provider has no such record. */
 export class ProviderNotFound extends ProviderError {}
 
 /**
@@ -51,6 +51,11 @@ export type ProviderFetchOptions = {
   timeoutMs: number;
   /** Added on top of the User-Agent and Accept headers, such as a provider's Authorization. */
   headers?: Record<string, string>;
+  /**
+   * Sends a POST with this body instead of a GET. Its Content-Type goes in `headers`, since
+   * `fetch` calls a string text/plain. It may hold a secret, so a redirect is refused.
+   */
+  body?: string;
 };
 
 /**
@@ -81,10 +86,16 @@ function requestHeaders(provider: ProviderName, added?: Record<string, string>):
   }
 }
 
-function statusError(provider: ProviderName, status: number, path: string): ProviderError {
+function statusError(
+  provider: ProviderName,
+  status: number,
+  path: string,
+  hasBody: boolean,
+): ProviderError {
   const message = `${provider} answered ${status} for ${path}`;
   if (status === 429 || status >= 500) return new ProviderUnavailable(provider, status, message);
-  if (status === 404) return new ProviderNotFound(provider, status, message);
+  // A POST's path names an endpoint, not a record, so its 404 is a wrong URL in the configuration.
+  if (status === 404 && !hasBody) return new ProviderNotFound(provider, status, message);
   return new ProviderError(provider, status, message);
 }
 
@@ -122,12 +133,13 @@ async function readCapped(
 }
 
 /**
- * Sends a GET to a provider and returns its JSON body, for the caller to map field by field.
+ * Sends a request to a provider, a GET or, with a `body`, a POST, and returns its JSON body, for
+ * the caller to map field by field.
  * Rejects with `ProviderUnavailable`, `ProviderNotFound`, or `ProviderError`, or with the
  * caller's abort reason (an `AbortError` for a cancel) when `signal` aborts.
  */
 export async function providerFetch(url: string, options: ProviderFetchOptions): Promise<unknown> {
-  const { provider, signal, timeoutMs } = options;
+  const { provider, signal, timeoutMs, body } = options;
   const path = new URL(url).pathname;
   const headers = requestHeaders(provider, options.headers);
   const deadline = new AbortController();
@@ -136,20 +148,23 @@ export async function providerFetch(url: string, options: ProviderFetchOptions):
 
   try {
     await waitForSlot(provider, combined);
-    const response = await fetch(url, { signal: combined, headers });
+    // fetch sends a POST's body again on a 307, so following one could hand a secret to another
+    // host. Refused, it's a network failure.
+    const post = body === undefined ? {} : { method: "POST", body, redirect: "error" as const };
+    const response = await fetch(url, { signal: combined, headers, ...post });
     if (!response.ok) {
       await response.body?.cancel().catch(() => {});
-      throw statusError(provider, response.status, path);
+      throw statusError(provider, response.status, path, body !== undefined);
     }
     const text = await readCapped(response, provider, path);
     try {
       return JSON.parse(text) as unknown;
-    } catch (error) {
+    } catch {
+      // JSON.parse's message quotes the body, which can hold a token, so it isn't the cause.
       throw new ProviderError(
         provider,
         response.status,
         `${provider} answered ${path} with a body that isn't JSON`,
-        error,
       );
     }
   } catch (error) {
